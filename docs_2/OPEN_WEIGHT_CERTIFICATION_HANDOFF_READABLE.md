@@ -3477,3 +3477,11 @@ A few harmless log messages remain: a known bug in the gateway's tool table, the
 **Decided:** models added on the LLM Models page are for agents only. Certification keeps using the certifier's own model from `.env`. This was already how it worked (the certifier never called the gateway during the run); it is now written down in the design and the user guide.
 
 **Still to do:** commit, and refresh the Add Model screenshot in the user guide.
+
+## §145 — Which numbers an agent is certified on now depends on its tag; every agent currently gets all of them (2026-12-02, uncommitted)
+
+An agent's Helm chart can now carry a `domainTag`. The tag travels with the agent's LLM calls into the Langfuse trace, and the certifier looks it up in one file, `certifier/configs/domain_metrics.yml`, to decide which quantitative metrics (detection, mitigation, action correctness) go into the certificate. Quality, RAI and Privacy are always included. An agent with no tag gets only those always-on metrics. The step-by-step guide is `docs_2/Domain-based-metrics/README.md`.
+
+Today all four SRE-style charts, including flash-agent, use the tag `sre`, so everyone is certified on everything. The earlier test-only `flash` tag was removed from the shipped file; the unit tests keep their own copy of it. Calculations did not change.
+
+**Still to do:** restart with `setup.sh --restart` and check a real run; commit and open the PR.

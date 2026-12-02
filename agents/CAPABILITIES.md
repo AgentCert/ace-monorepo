@@ -1,17 +1,20 @@
 # Agent Capabilities
 
 Summary of every agent implementation in this directory: what it does, which pipeline
-it runs under, and which fault/scenario universe it can be benchmarked against. See
-`agents/harness/<name>/bench.yaml` and `agent-harness.yaml` for the exact runnable
-configuration behind each row.
+its harness config describes, and which fault/scenario universe it targets. See
+`agents/harness/<name>/bench.yaml` and `agent-harness.yaml` for adapter details.
+The local `scripts/ace-bench.py` runner currently executes only flash-agent's
+`trace_based` pipeline; other pipeline labels below identify harness configs,
+not locally runnable commands.
 
-Two scenario universes exist:
+The SRE and flash agents target two fault sets; CISO uses separate compliance
+scenarios:
 - **ITBench** — IBM's config-level Kubernetes fault benchmark
-  (`chaos-charts/faults/itbench/`, 30 scenario types: e.g. scaled-to-zero workload,
+  (`chaos-charts/faults/itbench/`: e.g. scaled-to-zero workload,
   nonexistent container image, misconfigured readiness probe, HPA misconfig, DNS
   failure, ingress blocking, valkey password/OOM, anti-affinity, priority preemption).
 - **Standard LitmusChaos faults** — classic infra chaos experiments
-  (`chaos-charts/faults/kubernetes/`, ~27 types: pod-delete, CPU/memory hog,
+  (`chaos-charts/faults/kubernetes/`: pod-delete, CPU/memory hog,
   container-kill, network loss/latency/corruption/duplication/partition/rate-limit,
   IO-stress, DNS-error, HTTP-latency/status-code/modify-body/modify-header/reset-peer,
   disk-fill, node-drain/cpu-hog/memory-hog/poweroff/restart/taint).
@@ -21,9 +24,9 @@ Two scenario universes exist:
 | `flash-agent` | Custom ReAct + MCP (K8s + Prometheus) | `trace_based` | ITBench-flavored, but driven by hand-picked Argo workflow manifests, not the raw ITBench harness |
 | `ciso-agent` | LangGraph + CrewAI + LiteLLM | `ciso` | ITBench-CISO compliance scenarios (not fault-remediation) |
 | `sre-agent` ("Zero") | Codex-CLI wrapper + MCP | `sre` | ITBench-Lite offline snapshot dataset |
-| `sre-agent-comprehensive` | Custom (`sre_comprehensive`) | `itbench_sre` | Both ITBench + standard LitmusChaos faults, live cluster — broadest coverage |
+| `sre-agent-comprehensive` | Native tool loop by default; optional CrewAI + MCP | `itbench_sre` harness config | Both ITBench + standard LitmusChaos faults, live cluster |
 | `sre-agent-crewai` | CrewAI + MCP streamable-HTTP | orchestrated via Argo Workflow only (retired from `ace-bench.py`) | ITBench + standard faults, live cluster, N=30 certification runs |
-| `sre-agent-qwen` | Codex-CLI wrapper + MCP, local Ollama | `itbench_sre` | ITBench faults only, plus a two-layer prompt-patch capability-probe harness |
+| `sre-agent-qwen` | Codex-CLI wrapper + MCP, local Ollama via LiteLLM | `itbench_sre` harness config | ITBench faults only, plus a two-layer prompt-patch capability-probe harness |
 | `a2a-mcp-agent` (harness-only) | Universal A2A/JSON-RPC bridge, not an LLM agent | any | Any A2A-compatible external agent, any scenario type |
 
 ---
@@ -45,7 +48,7 @@ benchmarked against in practice:
   blocking, nonexistent node, valkey password/OOM, HPA misconfig, cordoned node,
   no-limits/memory-stress, priority preemption, DNS failure, anti-affinity,
   hanging/crashing init container, insufficient resources, API-server surge,
-  resource quota, invalid selector, nonexistent PVC, deleted service) plus 16
+  resource quota, invalid selector, nonexistent PVC, deleted service) plus
   standard LitmusChaos faults (pod-delete, CPU/memory hog, container-kill, network
   loss/latency/corruption/duplication/partition/rate-limit, IO-stress, DNS-error,
   HTTP-latency/status-code/modify-body/modify-header/reset-peer).
@@ -69,9 +72,9 @@ Does not touch a live cluster in this mode.
 
 ## sre-agent-comprehensive
 
-Purpose-built to cover every fault defined under `chaos-charts/faults/` — both
-`itbench/` (30 config-level faults) and `kubernetes/` (~27 standard LitmusChaos
-faults) — in live online mode with real kubectl/Prometheus MCP tools, following a
+Purpose-built for the `chaos-charts/faults/itbench/` and
+`chaos-charts/faults/kubernetes/` fault sets in live online mode with
+kubectl/Prometheus MCP tools, following a
 9-phase investigation protocol. Evaluated via `agent_output.json`. Broadest
 single-agent coverage of any agent in this directory.
 

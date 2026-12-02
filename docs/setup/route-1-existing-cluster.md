@@ -42,7 +42,7 @@ When the wizard asks `CLUSTER_MODE [auto]:`, enter **`local`** (accepted values:
 1. Patches `.env` with Kubernetes service DNS names (`graphql.ace.svc.cluster.local`, etc.)
 2. **Skips** kind cluster creation (cluster already exists)
 3. Creates the `ace-env` Secret from `.env`
-4. Applies all manifests in `deploy/k8s/`
+4. Deploys via Helm by default (`k` at the deploy prompt applies `deploy/k8s/` instead)
 5. Waits for core services to become ready
 
 At the deploy prompt the wizard asks how to apply: `Choice [k/H/n]:` — **Enter selects `h` (Helm)**, `k` is plain `kubectl apply`, `n` skips deploying. Helm gives you release tracking (`helm history`, `helm rollback`) and upgrades without re-running the full wizard. See [Managing services]({{ "/setup/managing-services.html" | relative_url }}) for Helm day-to-day commands.
@@ -79,7 +79,7 @@ NodePort services are on the cluster node's IP, not `localhost`. Use
 
 ```bash
 # Run in the background (or use separate terminals):
-kubectl port-forward -n ace svc/web          2001:32001 &
+kubectl port-forward -n ace svc/web          2001:2001 &
 kubectl port-forward -n ace svc/langfuse-web 4002:3000  &
 kubectl port-forward -n ace svc/certifier    18000:8000 &
 kubectl port-forward -n ace svc/litellm      14000:14000 &
@@ -121,5 +121,5 @@ registry the cluster can pull from. Published <code>:latest</code> images may la
 
 ## Notes
 
-- **Re-running setup** — `./scripts/setup.sh --deploy` is idempotent. Running it again updates the `ace-env` Secret and re-applies all manifests (no-op if nothing changed).
+- **Re-running setup** — `./scripts/setup.sh --restart` reuses saved answers, updates the `ace-env` Secret, and re-applies the deployment.
 - **Port conflicts** — if you have existing NodePort services on the same NodePorts (32001, 32400, etc.), edit `deploy/k8s/` service manifests to use different NodePorts before applying.

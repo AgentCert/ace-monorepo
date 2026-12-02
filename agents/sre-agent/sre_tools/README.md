@@ -2,12 +2,14 @@
 
 This package provides modular MCP (Model Context Protocol) tools that extend the Zero agent with specialized capabilities for SRE incident investigation.
 
+Run the commands below from `agents/sre-agent/` in an ACE monorepo checkout.
+
 ## Installation
 
 The sre_tools package and its dependencies are included in the main project. Install with:
 
 ```bash
-# From the project root
+# From agents/sre-agent/
 pip install -e .
 
 # Or with uv
@@ -942,7 +944,7 @@ PYTHONPATH = "."
 
 ### Tool Declaration
 
-Tools are declared in code using the MCP SDK. See [sre_tools/offline_incident_analysis/tools.py](sre_tools/offline_incident_analysis/tools.py) for implementation.
+Tools are declared in code using the MCP SDK. See [offline_incident_analysis/tools.py](offline_incident_analysis/tools.py) for implementation.
 
 Each tool is defined with:
 - **name**: Unique identifier (e.g., `build_topology`)

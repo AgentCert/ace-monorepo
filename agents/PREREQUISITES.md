@@ -1,17 +1,19 @@
 # Benchmarking prerequisites
 
-This document lists everything that must be in place **before** running
-`python scripts/ace-bench.py <agent-name>`.
+This document covers the local `python scripts/ace-bench.py flash-agent` path
+and records the extra services used by other agent harnesses. Run commands from
+the repository root unless a step says otherwise. For platform experiments,
+follow [agent onboarding](../docs/onboarding/02-onboard-an-agent.md).
 
 Items are grouped into three sections:
 
-1. [Always required](#1-always-required) — needed regardless of pipeline
-2. [Per-agent Docker images](#2-per-agent-docker-images) — one image per agent
-3. [Pipeline-specific](#3-pipeline-specific) — extra setup depending on `pipeline:` in `bench.yaml`
+1. [Local flash-agent prerequisites](#1-local-flash-agent-prerequisites)
+2. [Harness images](#2-harness-images)
+3. [Other agent paths](#3-other-agent-paths)
 
 ---
 
-## 1. Always required
+## 1. Local flash-agent prerequisites
 
 ### Certifier venv
 
@@ -20,49 +22,65 @@ python3 -m venv .venv-certifier
 .venv-certifier/bin/pip install -r certifier/requirements.txt
 ```
 
-### Submodules
+### Repository submodules
 
 ```bash
 git submodule update --init --recursive
 ```
 
-### Ollama + model
+### Model endpoint
 
-All pipelines in this repo route LLM calls through a LiteLLM proxy that
-points at a local Ollama instance. The model must be pulled before the proxy
-can serve it:
+The local flash harness reads `OPENAI_BASE_URL` and `MODEL_ALIAS` from the
+`env_file` in [`harness/flash-agent/bench.yaml`](harness/flash-agent/bench.yaml).
+Point them at a working OpenAI-compatible model endpoint (normally the ACE
+LiteLLM proxy). If that proxy is configured to use local Ollama, pull the
+matching model first, for example:
 
 ```bash
 ollama pull qwen2.5:7b-instruct
 ```
 
-The proxy is configured in `agentcert-stack/litellm-setup/litellm_config.yaml`
-and listens on `:14000` by default.
+The ACE LiteLLM proxy listens on `:14000` in the default local setup. The model
+alias must exist in its configuration. Also provide the API key expected by
+that endpoint in the env file.
+
+### Cluster and trace services
+
+The `trace_based` pipeline needs `kubectl` pointed at a cluster with
+LitmusChaos CRDs, a reachable Langfuse endpoint, and `engine-*.yaml` files in
+`trace_based.engines_dir`. Check the paths and URLs in
+[`harness/flash-agent/bench.yaml`](harness/flash-agent/bench.yaml) before running.
 
 ---
 
-## 2. Per-agent Docker images
+## 2. Harness images
 
-Each `setup.sh` builds the agent's Docker image. Run it once before the first
-benchmark (or re-run to rebuild after code changes). `ace-bench.py` calls it
-automatically on first run unless `--skip-setup` is passed. Add `--install` to
-also install the agent's host development dependencies (its `.venv`, or
-`uv sync` for `sre-agent`).
+Most `setup.sh` scripts build an agent Docker image. The local
+`ace-bench.py flash-agent` command runs only the flash setup script by default,
+unless `--skip-setup` is passed. Run another setup script manually when using
+its harness. Add `--install` where supported to install host development
+dependencies. The A2A/MCP bridge is an exception: its setup script creates a
+venv and no image.
 
 | Agent | Command |
 |-------|---------|
 | `sre-agent-crewai` | `bash agents/harness/sre-agent-crewai/setup.sh` |
+| `sre-agent-comprehensive` | `bash agents/harness/sre-agent-comprehensive/setup.sh` |
 | `ciso-agent` | `bash agents/harness/ciso-agent/setup.sh` |
 | `sre-agent` | `bash agents/harness/sre-agent/setup.sh` (`--install` requires `uv`) |
+| `sre-agent-qwen` | `bash agents/harness/sre-agent-qwen/setup.sh` (shares `sre-agent` image) |
 | `flash-agent` | `bash agents/harness/flash-agent/setup.sh` |
+| `a2a-mcp-agent` | `bash agents/harness/a2a-mcp-agent/setup.sh` (venv only) |
 
 Resulting local image tags:
 
 | Agent | Image tag |
 |-------|-----------|
 | `sre-agent-crewai` | `ace-harness/sre-agent-crewai:local` |
+| `sre-agent-comprehensive` | `ace-harness/sre-agent-comprehensive:local` |
 | `ciso-agent` | `ace-harness/ciso-agent:local` |
 | `sre-agent` | `ace-harness/sre-agent:local` |
+| `sre-agent-qwen` | `ace-harness/sre-agent:local` (shared) |
 | `flash-agent` | `ace-harness/flash-agent:local` |
 
 `uv` (required by `sre-agent`):
@@ -73,13 +91,20 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 ---
 
-## 3. Pipeline-specific
+## 3. Other agent paths
 
-### `pipeline: itbench_sre` — live chaos injection (sre-agent-crewai)
+The `ciso`, `sre`, and `itbench_sre` values in harness `bench.yaml` files are
+not runnable with the current local `ace-bench.py`. Their lists below identify
+services and data used by those adapters. To deploy an agent on ACE, follow
+[agent onboarding](../docs/onboarding/02-onboard-an-agent.md); to run its
+source directly, follow the agent's own README.
 
-This is the primary pipeline used for open-weight model certification.
-It runs real LitmusChaos faults against a live cluster and calls the agent
-via online MCP tools.
+### Live SRE harnesses (`itbench_sre` configuration)
+
+The `sre-agent-comprehensive`, `sre-agent-crewai`, and `sre-agent-qwen`
+harnesses use live cluster services and online MCP tools. Their `bench.yaml`
+files describe the historical `itbench_sre` setup; `ace-bench.py` no longer
+executes it.
 
 **Infrastructure checklist:**
 
@@ -89,8 +114,8 @@ via online MCP tools.
 | `otel-demo` (or equivalent) deployed in-cluster | Gives the agent something to diagnose |
 | `kubernetes-mcp-server` reachable at `:18081` | Agent's Kubernetes tool endpoint |
 | `prometheus-mcp-server` reachable at `:31085` | Agent's Prometheus tool endpoint |
-| LiteLLM proxy running at `:14000` | Routes LLM calls to Ollama |
-| Langfuse running at `:4001` (optional) | Observability only; not required for scoring |
+| LiteLLM proxy running at `:14000` | Routes LLM calls to the configured model |
+| Langfuse endpoint | Collects traces for certification |
 
 **Engine + RBAC YAMLs** (`engines_dir` in `bench.yaml`, default `.tmp/mass-execution/`):
 
@@ -102,15 +127,8 @@ For every fault scenario `<fault-name>` the pipeline requires:
   rbac-<fault-name>.yaml      # (optional) RBAC for the experiment SA
 ```
 
-These are pre-generated for all `chaos-charts/faults/itbench` and
-`chaos-charts/faults/kubernetes` scenarios. For new faults, generate them
-with the same naming convention and place them in `engines_dir`.
-
-**Run:**
-
-```bash
-python scripts/ace-bench.py sre-agent-crewai
-```
+Generate or provide these manifests for the faults you select and place them
+in `engines_dir`.
 
 ---
 
@@ -126,40 +144,27 @@ python scripts/ace-bench.py sre-agent-crewai
 
 The resulting scenario image tag is `ciso-task-scenarios:latest`.
 
-**Run:**
-
-```bash
-python scripts/ace-bench.py ciso-agent
-```
-
 ---
 
-### `pipeline: sre` — offline snapshot evaluation (sre-agent / Zero)
+### Offline snapshot evaluation (sre-agent / Zero)
 
-**Additional CLI download:**
+From `agents/sre-agent`, install the agent's Python dependencies and download
+the ITBench-Lite dataset used by the Zero runner. Its own
+[installation guide](sre-agent/INSTALL.md) shows smaller scenario selections
+for a quick start:
 
 ```bash
 cd agents/sre-agent
-huggingface-cli download \
-  --repo-type dataset itbench-org/ITBench-Lite \
+uv sync
+uv run hf download \
+  ibm-research/ITBench-Lite \
+  --repo-type dataset \
   --local-dir ITBench-Lite
-```
-
-`huggingface-cli` is installed via:
-
-```bash
-pip install huggingface_hub
-```
-
-**Run:**
-
-```bash
-python scripts/ace-bench.py sre-agent
 ```
 
 ---
 
-### `pipeline: trace_based` — flash-agent with Langfuse trace collection
+### Local `trace_based` benchmark — flash-agent
 
 | What | Requirement |
 |------|-------------|
@@ -175,11 +180,3 @@ python scripts/ace-bench.py flash-agent
 ```
 
 ---
-
-## What `agents/README.md` documents vs. what it omits
-
-`agents/README.md` covers the `ciso`, `sre`, and `trace_based` pipelines
-(prerequisites, `bench.yaml` schema). It does **not** document the
-`itbench_sre` pipeline, which is the pipeline actually used for live
-open-weight model certification with `sre-agent-crewai`. This file fills
-that gap.

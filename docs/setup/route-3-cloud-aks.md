@@ -55,7 +55,7 @@ Use one of these:
   wizard's *Images* question: setup runs `scripts/build-and-push.sh --push`, which builds and
   pushes every ACE image (including the hub bundle and the ITBench runner). You need push
   rights to the registry. Without `--push`, answering `p` stops with
-  *"publishing during setup requires --push"*.
+  *"publishing images requires --push"*.
 
 Check at any time: `./scripts/check-registry-images.sh` (setup also runs this check before it
 deploys and lists anything missing).
@@ -90,8 +90,9 @@ Set these in `.env` before running setup (all are documented in `.env.example`, 
 2. **Images** — `n` (use the published images, default) or `p` (publish this checkout first;
    needs `./scripts/setup.sh --deploy --push`), then the `ACE_IMAGE_TAG`.
 3. Experiment image sources are set to `registry` for you; give `IMAGE_REGISTRY` and
-   credentials, then the LLM keys as usual (Azure OpenAI or another hosted model — Ollama
-   runs on the VM and cannot be reached from the cluster).
+   credentials, then the LLM keys as usual. Azure OpenAI is needed for
+   certification reports. Ollama running on the VM is not reachable from the
+   cloud cluster without additional networking.
 4. **Deploy** — Helm.
 
 What setup then does on a cloud cluster:
@@ -106,7 +107,8 @@ What setup then does on a cloud cluster:
 - registers the `ace-local` chaos infrastructure and waits until it is connected;
 - prints the UI and Langfuse URLs.
 
-`./scripts/setup.sh --restart` re-applies the same configuration without questions.
+`./scripts/setup.sh --restart` re-applies the saved configuration. On an
+interactive run, it may ask for the deployment method; choose Helm.
 
 | Service | URL | Login |
 |---|---|---|
@@ -161,47 +163,12 @@ kubectl get namespaces                          # wait until those are gone
 `helm uninstall` keeps PVCs; deleting the `ace` namespace removes them (and their disks).
 A namespace stuck in `Terminating` (chaos resources holding finalizers):
 `bash scripts/cleanup-litmus-ns.sh <namespace>`.
----
-
-## 4. Verify
-
-```bash
-kubectl get pods -n ace
-WEB_IP=$(kubectl get svc -n ace web -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-curl -s -o /dev/null -w "UI  %{http_code}\n" "http://${WEB_IP}:32001/"
-```
-
----
-
-## 5. Chaos Infrastructure
-
-Setup registers the `ace-local` chaos infrastructure and applies its manifest to the cloud
-cluster automatically, then waits until it is connected:
-
-```bash
-kubectl -n litmus get pods -w     # subscriber, chaos-operator, workflow-controller, event-tracker
-```
-
-Since both ACE control plane and Litmus run inside the same cluster, the subscriber
-reaches graphql at `http://graphql.ace.svc.cluster.local:8081` with no firewall
-rules needed.
-
-<div class="callout callout-warning">
-<span class="callout-title">Images on cloud clusters</span>
-Locally built images cannot be side-loaded into AKS/EKS/GKE. Answer <code>d</code> (Docker Hub)
-or <code>j</code> (enterprise registry) to the image-source prompts, or push the images to a registry the
-cluster can pull from — otherwise <code>scripts/prepare-images.sh</code> stops with
-"no local side-load path". The same applies to the hub bundle: build it
-(<code>docker build -f deploy/hub-bundle/Dockerfile .</code> from the repo root), push it, and set
-<code>HUB_BUNDLE_IMAGE_SOURCE=registry</code> and <code>HUB_BUNDLE_IMAGE=&lt;your-registry&gt;/ace-hub-bundle:&lt;tag&gt;</code>
-in <code>.env</code>. Published <code>:latest</code> images may lag this checkout.
-</div>
 
 Continue with **[running-an-experiment.md]({{ "/setup/running-an-experiment.html" | relative_url }})**.
 
 ---
 
-## exec-auth Kubeconfigs
+## 8. exec-auth Kubeconfigs
 
 If your kubeconfig authenticates via an exec plugin (`kubelogin`, `aws`,
 `gke-gcloud-auth-plugin`), `scripts/setup.sh` runs `kubectl` directly on the VM
@@ -212,7 +179,7 @@ kubeconfig with no exec dependency.
 
 ---
 
-## Notes & Gotchas
+## 9. Notes & Gotchas
 
 - **RBAC** — if you hit `clusterroles ... is forbidden` during a sock-shop install:
   ```bash
@@ -225,4 +192,4 @@ kubeconfig with no exec dependency.
   kubectl get pvc -n ace     # all should be Bound after deploy
   ```
 - **Cost & blast radius** — chaos experiments inject real faults. Scope experiments to a disposable namespace.
-- **Re-running setup** — idempotent. Re-run `./scripts/setup.sh` after any `.env` change; it updates the `ace-env` Secret and re-applies all manifests.
+- **Re-running setup** — idempotent. Re-run `./scripts/setup.sh --restart` after any `.env` change; it updates the `ace-env` Secret and re-applies the deployment.

@@ -1,53 +1,51 @@
-# agents/
+# Agents
 
-This folder consolidates every agent evaluated during the ACE open-weight-model
-certification effort.  It is split into two clearly separate layers:
+This directory contains agent implementations and ITBench harness adapters used by
+ACE. See [agent capabilities](CAPABILITIES.md) for each implementation's scope and
+[agent onboarding](../docs/onboarding/02-onboard-an-agent.md) for platform deployment.
 
 ---
 
-## Original agents (do not modify)
+## Agent implementations
 
-These directories contain the upstream ITBench / AgentCert code verbatim.
-Do **not** edit files inside them — they track their upstream repos.
+These agent directories are tracked as regular files in this repository. They
+are **not** Git submodules; the actual submodules are listed in [`.gitmodules`](../.gitmodules).
 
-| Directory | Type | Upstream |
+| Directory | Purpose | Origin |
 |-----------|------|----------|
-| `ciso-agent/` | git submodule | [itbench-hub/ITBench-CISO-CAA-Agent](https://github.com/itbench-hub/ITBench-CISO-CAA-Agent) · branch `main` |
-| `sre-agent/` | git submodule | [itbench-hub/ITBench-CISO-SRE-FinOps-Agent](https://github.com/itbench-hub/ITBench-CISO-SRE-FinOps-Agent) · branch `main` |
-| `flash-agent/` | plain copy | [AgentCert/flash-agent](https://github.com/AgentCert/flash-agent) · mirrors `../flash-agent/` submodule |
+| [`ciso-agent/`](ciso-agent/README.md) | CISO compliance and policy agent | [ITBench CISO agent](https://github.com/itbench-hub/ITBench-CISO-CAA-Agent) |
+| [`sre-agent/`](sre-agent/README.md) | Zero runner and offline ITBench-Lite evaluation tools | [ITBench SRE agent](https://github.com/itbench-hub/ITBench-CISO-SRE-FinOps-Agent) |
+| [`flash-agent/`](flash-agent/README.md) | Kubernetes scan and watch agent | AgentCert |
+| [`sre-agent-comprehensive/`](sre-agent-comprehensive/README.md) | Live SRE investigator | ACE |
+| [`sre-agent-crewai/`](sre-agent-crewai/README.md) | Live CrewAI SRE investigator | ACE |
 
-To advance a submodule to the latest upstream commit:
+## Running a local benchmark
+
+`scripts/ace-bench.py` is a local development tool for the `trace_based`
+flash-agent pipeline. The `ciso`, `sre`, and `itbench_sre` pipelines are no longer
+implemented by this script; run platform experiments through the LitmusChaos
+workflow in AgentCert. See [agent onboarding](../docs/onboarding/02-onboard-an-agent.md).
 
 ```bash
-git submodule update --remote agents/ciso-agent   # or agents/sre-agent
-git add agents/ciso-agent && git commit -m "chore(agents): bump ciso-agent to upstream HEAD"
+python scripts/ace-bench.py flash-agent
 ```
 
----
-
-## Running the benchmark (single command)
+To limit the number of fault engine files selected:
 
 ```bash
-python scripts/ace-bench.py <agent-name>
-```
-
-Examples:
-
-```bash
-python scripts/ace-bench.py ciso-agent
-python scripts/ace-bench.py sre-agent --resume
 python scripts/ace-bench.py flash-agent --skip-setup --runs 5
 ```
 
-All artefacts (scenario results, metrics docs, certification JSON + PDF) are
-written to `.tmp/bench/<agent-name>/`.
+Its artefacts (scenario results, metrics docs, certification JSON + PDF) are
+written to `.tmp/bench/flash-agent/` by default. See
+[prerequisites](PREREQUISITES.md) before running it.
 
 Full flag reference:
 
 | Flag | Effect |
 |------|--------|
 | `--output-dir DIR` | Override the output directory |
-| `--runs N` | Limit the number of scenarios/runs (SRE and trace_based pipelines) |
+| `--runs N` | Limit the number of fault engine files selected |
 | `--resume` | Continue a previous run — skip scenarios whose results already exist |
 | `--skip-setup` | Do not re-run `setup.sh` (use when the harness image is already built) |
 | `--skip-scenarios` | Skip agent execution and use existing metrics docs |
@@ -57,15 +55,19 @@ Full flag reference:
 
 ## ACE harness (`harness/`)
 
-The `harness/` directory contains **ACE-developed wrappers** that make each
-agent runnable inside the ITBench benchmarking framework without touching the
-original agent code.
+The `harness/` directory contains adapters that implement the ITBench harness
+protocol. Each setup script builds a local image or installs an adapter runtime;
+it does not run a benchmark by itself.
 
 | Directory | Contents |
 |-----------|----------|
 | `harness/ciso-agent/` | `setup.sh` · `agent-harness.yaml` · `bench.yaml` |
 | `harness/sre-agent/` | `setup.sh` · `agent-harness.yaml` · `bench.yaml` |
 | `harness/flash-agent/` | `setup.sh` · `agent-harness.yaml` · `bench.yaml` |
+| `harness/sre-agent-comprehensive/` | `setup.sh` · `agent-harness.yaml` · `bench.yaml` |
+| `harness/sre-agent-crewai/` | `setup.sh` · `agent-harness.yaml` · `bench.yaml` |
+| `harness/sre-agent-qwen/` | `setup.sh` · `agent-harness.yaml` · `bench.yaml` |
+| `harness/a2a-mcp-agent/` | A2A bridge, `setup.sh` · `agent-harness.yaml` |
 
 See [`harness/README.md`](harness/README.md) for the `scenario_data.json`
 schemas expected by each agent.
@@ -74,27 +76,22 @@ schemas expected by each agent.
 
 ## Requirements for adding a new agent
 
-To make a new agent benchmarkable via `ace-bench.py`, the following three
-files must exist under `agents/harness/<agent-name>/`:
+To add an adapter for the local `ace-bench.py` runner, create the files below
+under `agents/harness/<agent-name>/`. Its `bench.yaml` must use
+`pipeline: trace_based`; other pipeline values are not supported by this script.
+For a generic A2A/MCP adapter, use the existing
+[`harness/a2a-mcp-agent/`](harness/a2a-mcp-agent/) bridge instead.
 
 ### 1. `setup.sh`
 
-A shell script that installs the agent's runtime dependencies from scratch.
-It is run once before the first benchmark run (skip with `--skip-setup`).
+A shell script that builds the local harness image or installs adapter runtime
+dependencies. The local runner calls it by default (skip with `--skip-setup`).
 
-Typical content:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-AGENT_DIR="$(cd "$(dirname "$0")/../../<agent-name>" && pwd)"
-python3 -m venv "${AGENT_DIR}/.venv"
-"${AGENT_DIR}/.venv/bin/pip" install -r "${AGENT_DIR}/requirements.txt"
-```
+See [`harness/flash-agent/setup.sh`](harness/flash-agent/setup.sh) for the
+current local runner's image build and optional `--install` pattern.
 
 Requirements:
 - Must be idempotent (safe to run multiple times).
-- Must not require network access if the package data is already cached.
 - Must not install into the system Python or the certifier venv.
 
 ### 2. `agent-harness.yaml`
@@ -125,20 +122,21 @@ The harness script must:
 3. Tar all output artefacts to `/tmp/agent/agent_data.tar`.
 4. Exit 0 on success; non-zero exits are recorded but do not abort the benchmark.
 
-The script runs with environment variables injected from the `env_file` listed
-in `bench.yaml`.  It should not depend on any externally set variables beyond
-those.
+For a local `trace_based` run, the runner loads environment variables from the
+`env_file` listed in `bench.yaml` and passes them to the harness.
 
 ### 3. `bench.yaml`
 
-Pipeline configuration consumed by `scripts/ace-bench.py`.
+Pipeline configuration used by the local `scripts/ace-bench.py` runner only for
+`trace_based`. Existing configs for other pipeline values remain for their
+ITBench/platform adapters and are not executable by this script.
 
 #### Required top-level fields
 
 ```yaml
 agent_id:    <string>   # short identifier used in certifier reports
 agent_name:  <string>   # human-readable name
-pipeline:    <string>   # "ciso" | "sre" | "trace_based"
+pipeline:    trace_based
 ```
 
 #### Optional top-level fields
@@ -148,10 +146,13 @@ env_file: <path>        # key=value file whose contents are injected into the ha
                         # path is relative to the repo root or absolute
 certifier:
   venv: <path>          # path to the certifier venv (default: .venv-certifier)
-  runs_per_fault: <int> # passed to --runs-per-fault in the certifier (default: 5)
+  runs_per_fault: <int> # passed to the certifier (default: 5)
 ```
 
-#### Pipeline-specific sections
+#### Existing pipeline configurations
+
+The following `ciso` and `sre` fields describe older harness configurations.
+They are not a schema for the current local runner.
 
 **`pipeline: ciso`** — ITBench CISO compliance scenarios (Docker-based lifecycle)
 
@@ -186,7 +187,7 @@ Prerequisites:
 - ITBench-Lite snapshots downloaded:
   ```bash
   cd agents/sre-agent
-  huggingface-cli download --repo-type dataset itbench-org/ITBench-Lite --local-dir ITBench-Lite
+  uv run hf download ibm-research/ITBench-Lite --repo-type dataset --local-dir ITBench-Lite
   ```
 - `uv` installed (`pip install uv`).
 

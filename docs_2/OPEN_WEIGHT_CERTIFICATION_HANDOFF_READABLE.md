@@ -581,11 +581,11 @@ The ace-monorepo CISO harness ran the agent Docker container and bundled its wor
 
 ### The fix (three files, one new)
 
-**New file: [`agents/harness/ciso-agent/package_evidence.py`](agents/harness/ciso-agent/package_evidence.py)**
+**New file: [`agents/harness/ciso-agent/package_evidence.py`](../agents/harness/ciso-agent/package_evidence.py)**
 
 A Python script called from the harness right after the Docker container exits. It scans the workspace for YAML files with `kind: Policy` or `kind: ClusterPolicy`, stages them in `agent_evidence/`, and tars that directory into `agent_output.data`. If no policy YAML is found, it writes a sentinel `.evidence` file so `evidence_available` is still `true` (the agent ran; only `generate_policy` should be false if it produced nothing).
 
-**[`agents/harness/ciso-agent/agent-harness.yaml`](agents/harness/ciso-agent/agent-harness.yaml)**
+**[`agents/harness/ciso-agent/agent-harness.yaml`](../agents/harness/ciso-agent/agent-harness.yaml)**
 
 One line added after the Docker run, before the final tar:
 ```bash
@@ -593,7 +593,7 @@ python3 "${HARNESS_ROOT}/agents/harness/ciso-agent/package_evidence.py" "${tmpdi
 ```
 `agent_output.data` is then included in `agent_data.tar` automatically.
 
-**[`scripts/ace-bench.py`](scripts/ace-bench.py)**
+**[`scripts/ace-bench.py`](../scripts/ace-bench.py)**
 
 One line added between `invoke_harness()` and `make evaluate`:
 ```python
@@ -603,7 +603,7 @@ This unpacks the agent's tar into the `aw` directory that the scenario container
 
 ### Also: sub-checks are now individual metrics
 
-[`certifier/metrics_extractor/scripts/ciso_metrics_adapter.py`](certifier/metrics_extractor/scripts/ciso_metrics_adapter.py) now exposes all three sub-checks as separate boolean fields in the `quantitative` block: `ciso_execute_policy`, `ciso_generate_policy`, `ciso_evidence_available`. Previously they were only used to generate failure-reason text — the certifier had no way to track or aggregate them across runs.
+[`certifier/metrics_extractor/scripts/ciso_metrics_adapter.py`](../certifier/metrics_extractor/scripts/ciso_metrics_adapter.py) now exposes all three sub-checks as separate boolean fields in the `quantitative` block: `ciso_execute_policy`, `ciso_generate_policy`, `ciso_evidence_available`. Previously they were only used to generate failure-reason text — the certifier had no way to track or aggregate them across runs.
 
 ---
 

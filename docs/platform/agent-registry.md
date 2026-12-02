@@ -16,8 +16,8 @@ This document covers the full surface: GraphQL schema, data model, services, hel
 bridge, langfuse linkage, and the health scheduler.
 
 > Code is the source of truth. All line numbers refer to files under
-> [`chaoscenter/graphql/server/pkg/agent_registry/`](../chaoscenter/graphql/server/pkg/agent_registry/)
-> and [`chaoscenter/graphql/definitions/shared/agent_registry.graphqls`](../chaoscenter/graphql/definitions/shared/agent_registry.graphqls).
+> [`chaoscenter/graphql/server/pkg/agent_registry/`](../../AgentCert/chaoscenter/graphql/server/pkg/agent_registry/)
+> and [`chaoscenter/graphql/definitions/shared/agent_registry.graphqls`](../../AgentCert/chaoscenter/graphql/definitions/shared/agent_registry.graphqls).
 
 ---
 
@@ -44,7 +44,7 @@ pkg/agent_registry/
 
 ## Data model
 
-From [`model.go`](../chaoscenter/graphql/server/pkg/agent_registry/model.go):
+From [`model.go`](../../AgentCert/chaoscenter/graphql/server/pkg/agent_registry/model.go):
 
 ```go
 type Agent struct {
@@ -102,9 +102,9 @@ type AuditInfo      struct  { CreatedAt, UpdatedAt int64; CreatedBy, UpdatedBy s
 
 ## GraphQL surface
 
-Schema: [`agent_registry.graphqls`](../chaoscenter/graphql/definitions/shared/agent_registry.graphqls) (725 lines).
+Schema: [`agent_registry.graphqls`](../../AgentCert/chaoscenter/graphql/definitions/shared/agent_registry.graphqls) (725 lines).
 
-Resolvers: [`graph/agent_registry.resolvers.go`](../chaoscenter/graphql/server/graph/agent_registry.resolvers.go).
+Resolvers: [`graph/agent_registry.resolvers.go`](../../AgentCert/chaoscenter/graphql/server/graph/agent_registry.resolvers.go).
 
 Selected operations (the schema is large; full inventory in the `.graphqls` file):
 
@@ -128,7 +128,7 @@ with `isSensitive` flagging for secret-masked UIs), `ContainerImage`,
 
 This is the crucial piece that turns a registry record into a running pod.
 
-[`pkg/agent_registry/helm.go`](../chaoscenter/graphql/server/pkg/agent_registry/helm.go)
+[`pkg/agent_registry/helm.go`](../../AgentCert/chaoscenter/graphql/server/pkg/agent_registry/helm.go)
 exposes `DeployWithHelm(ctx, *HelmDeployRequest)` which:
 
 1. Resolves a `helm` binary path from `utils.Config.HelmBinary` (line 101).
@@ -166,7 +166,7 @@ Timeouts default to `utils.Config.HelmTimeout` (line 164).
 ## Langfuse linkage
 
 Each `Agent` may carry a `LangfuseConfig{ProjectID, SyncEnabled, LastSyncedAt}`.
-[`langfuse_client.go`](../chaoscenter/graphql/server/pkg/agent_registry/langfuse_client.go)
+[`langfuse_client.go`](../../AgentCert/chaoscenter/graphql/server/pkg/agent_registry/langfuse_client.go)
 provides:
 
 - The Langfuse public / secret key pair resolution for a given agent's project.
@@ -182,7 +182,7 @@ the agent's registry UUID as a tag, without any per-agent dashboard plumbing.
 
 ## Health scheduler
 
-[`health_scheduler.go`](../chaoscenter/graphql/server/pkg/agent_registry/health_scheduler.go)
+[`health_scheduler.go`](../../AgentCert/chaoscenter/graphql/server/pkg/agent_registry/health_scheduler.go)
 runs in-process on the GraphQL server and probes registered agents on a tick.
 
 ```go
@@ -252,7 +252,7 @@ repository for the installer CLI flag reference and the charts it bakes in.
 
 ## AgentHub — chart sources
 
-[`pkg/agenthub`](../chaoscenter/graphql/server/pkg/agenthub/) is the smaller sibling
+[`pkg/agenthub`](../../AgentCert/chaoscenter/graphql/server/pkg/agenthub/) is the smaller sibling
 of `chaoshub`. It manages **chart-source registrations** for the registry: a user
 adds an AgentHub pointing at a git URL (e.g.
 `https://github.com/AgentCert/agent-charts`), the server clones it, walks

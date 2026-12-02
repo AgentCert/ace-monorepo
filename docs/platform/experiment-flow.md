@@ -24,7 +24,7 @@ Before a single experiment can run, the operator (or a one-shot bootstrap) needs
 to have:
 
 1. **Signed in** — UI at `https://localhost:2001`, JWT issued by
-   [`authentication`](../chaoscenter/authentication).
+   [`authentication`](../../AgentCert/chaoscenter/authentication).
 2. **Registered an environment** — a Kubernetes target. The subscriber pod is
    installed there via stages 1–4 of the per-namespace manifests
    ([`mcp-infrastructure.md`](mcp-infrastructure.md) covers stage 4 in detail).
@@ -173,15 +173,15 @@ per experiment run**, propagated through every component.
 |---|---|
 | Create the run row | `pkg/chaos_experiment_run/` |
 | Build Argo workflow from fault studio + agent + app | `pkg/chaos_experiment/` |
-| Open Langfuse trace | [`pkg/observability/langfuse_tracer.go:129 TraceExperimentExecution`](../chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L129) |
+| Open Langfuse trace | [`pkg/observability/langfuse_tracer.go:129 TraceExperimentExecution`](../../AgentCert/chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L129) |
 | Dispatch to subscriber | `pkg/grpc/` |
-| Subscriber runs Argo workflow | [`chaoscenter/subscriber`](../chaoscenter/subscriber/) |
-| Stage-1..4 per-namespace install | [`graphql/server/manifests/namespace/`](../chaoscenter/graphql/server/manifests/namespace/) |
+| Subscriber runs Argo workflow | [`chaoscenter/subscriber`](../../AgentCert/chaoscenter/subscriber/) |
+| Stage-1..4 per-namespace install | [`graphql/server/manifests/namespace/`](../../AgentCert/chaoscenter/graphql/server/manifests/namespace/) |
 | Install target app | [`app-charts/install-app`](../../app-charts/install-app/) image |
 | Install agent + sidecar | [`agent-charts/install-agent`](../../agent-charts/install-agent/) image |
 | Inject `trace_id` into agent's LLM calls | [`agent-sidecar/proxy.py`](../../agent-sidecar/proxy.py) |
-| Fault spans (dedup'd) | [`langfuse_tracer.go:500 EmitFaultSpanAtInjection`](../chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L500), [`langfuse_tracer.go:386 EmitFaultSpansForTrace`](../chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L386) |
-| Close trace | [`langfuse_tracer.go:216 CompleteExperimentExecution`](../chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L216) |
+| Fault spans (dedup'd) | [`langfuse_tracer.go:500 EmitFaultSpanAtInjection`](../../AgentCert/chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L500), [`langfuse_tracer.go:386 EmitFaultSpansForTrace`](../../AgentCert/chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L386) |
+| Close trace | [`langfuse_tracer.go:216 CompleteExperimentExecution`](../../AgentCert/chaoscenter/graphql/server/pkg/observability/langfuse_tracer.go#L216) |
 | Generate the report | [`certifier`](../../certifier/) — `POST /api/v1/aggregation-certification` |
 
 ---

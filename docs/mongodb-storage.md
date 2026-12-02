@@ -13,7 +13,7 @@ nav_order: 4
 | Database name | `agentcert` | `MONGODB_DATABASE` |
 | Connection | — | `MONGODB_CONNECTION_STRING` (required) |
 
-The connection is managed by **Motor** (async driver). The client is created once in the FastAPI `lifespan` handler ([main/main.py](../main/main.py)) and closed on shutdown. All five collections and their indexes are created idempotently on every startup — restarting the server is safe.
+The connection is managed by **Motor** (async driver). The client is created once in the FastAPI `lifespan` handler ([main/main.py](../certifier/main/main.py)) and closed on shutdown. All five collections and their indexes are created idempotently on every startup — restarting the server is safe.
 
 ---
 
@@ -33,7 +33,7 @@ The connection is managed by **Motor** (async driver). The client is created onc
 
 ### `pipeline_tasks`
 
-One document per `POST /api/v1/bucketing-extraction` request. Managed by `SessionService` ([main/services/session_service.py](../main/services/session_service.py)).
+One document per `POST /api/v1/bucketing-extraction` request. Managed by `SessionService` ([main/services/session_service.py](../certifier/main/services/session_service.py)).
 
 ```jsonc
 {
@@ -71,7 +71,7 @@ One document per `POST /api/v1/bucketing-extraction` request. Managed by `Sessio
 
 ### `certification_tasks`
 
-One document per `POST /api/v1/aggregation-certification` request. Managed by `CertSessionService` ([main/services/session_service.py](../main/services/session_service.py)).
+One document per `POST /api/v1/aggregation-certification` request. Managed by `CertSessionService` ([main/services/session_service.py](../certifier/main/services/session_service.py)).
 
 ```jsonc
 {
@@ -121,7 +121,7 @@ One document per `POST /api/v1/aggregation-certification` request. Managed by `C
 
 ### `agent_run_metrics`
 
-One document per fault extracted by the metrics extraction pipeline (Phase 1). Written by `MongoDBClient.insert_metrics()` ([utils/mongodb_util.py](../utils/mongodb_util.py)) only when the `--store` flag is passed to the pipeline or `store_to_mongodb=True` in the API request.
+One document per fault extracted by the metrics extraction pipeline (Phase 1). Written by `MongoDBClient.insert_metrics()` ([utils/mongodb_util.py](../certifier/utils/mongodb_util.py)) only when the `--store` flag is passed to the pipeline or `store_to_mongodb=True` in the API request.
 
 ```jsonc
 {
@@ -213,7 +213,7 @@ One document per fault extracted by the metrics extraction pipeline (Phase 1). W
 
 ### `certification_metadata`
 
-One document per successful certification run. Written by `_write_certification_metadata()` ([main/workers/cert_task_runner.py](../main/workers/cert_task_runner.py)).
+One document per successful certification run. Written by `_write_certification_metadata()` ([main/workers/cert_task_runner.py](../certifier/main/workers/cert_task_runner.py)).
 
 ```jsonc
 {
@@ -253,7 +253,7 @@ One document per successful certification run. Written by `_write_certification_
 
 ### `aggregated_category_metadata`
 
-One document per fault category per certification. Written by `_write_aggregated_category_metadata()` ([main/workers/cert_task_runner.py](../main/workers/cert_task_runner.py)), fanned out from the `aggregation.json` scorecard.
+One document per fault category per certification. Written by `_write_aggregated_category_metadata()` ([main/workers/cert_task_runner.py](../certifier/main/workers/cert_task_runner.py)), fanned out from the `aggregation.json` scorecard.
 
 ```jsonc
 {

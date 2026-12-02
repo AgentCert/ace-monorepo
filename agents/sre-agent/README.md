@@ -1,5 +1,10 @@
 # ITBench SRE Agent
 
+> **ACE monorepo:** This source is tracked in `agents/sre-agent/`. Start here
+> for direct Zero development and skip the clone step below. For ACE platform
+> deployment, see [agent onboarding](../../docs/onboarding/02-onboard-an-agent.md);
+> the [harness adapter](../harness/README.md) documents the ITBench interface.
+
 A modular framework for evaluating LLM agents on Site Reliability Engineering (SRE) incident diagnosis tasks using the [ITBench](https://github.com/itbench-hub/ITBench-Lite) benchmark.
 
 ## Architecture Overview
@@ -34,7 +39,7 @@ A modular framework for evaluating LLM agents on Site Reliability Engineering (S
 | Module | Description | Documentation |
 |--------|-------------|---------------|
 | **[Zero](./zero/)** | Thin wrapper around [Codex CLI](https://github.com/openai/codex) for running SRE agents | [zero/zero-config/README.md](./zero/zero-config/README.md) |
-| **[ITBench Evaluations](./ITBench-Evaluations/)** | LLM-as-a-Judge evaluator for agent outputs (git submodule) | [itbench-hub/ITBench-Evaluations](https://github.com/itbench-hub/ITBench-Evaluations) |
+| **[ITBench Evaluations](./ITBench-Evaluations/)** | LLM-as-a-Judge evaluator for agent outputs (tracked source) | [ITBench-Evaluations/README.md](./ITBench-Evaluations/README.md) |
 | **[SRE Tools](./sre_tools/)** | MCP server with SRE diagnostic tools | [sre_tools/README.md](./sre_tools/README.md) |
 
 ### SRE Tools Overview

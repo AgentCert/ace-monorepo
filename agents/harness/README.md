@@ -1,7 +1,8 @@
 # agents/harness/
 
-ACE-developed glue code that wraps each upstream agent so it can be benchmarked
-via the ITBench agent-harness protocol without modifying the original agent repos.
+ACE adapters for the ITBench agent-harness protocol. The agent implementations
+in `agents/` are tracked in this repository. For platform deployment, see
+[agent onboarding](../../docs/onboarding/02-onboard-an-agent.md).
 
 ---
 
@@ -19,15 +20,16 @@ The `run` stanza in `agent-harness.yaml` tells the framework how to launch the a
 
 ---
 
-## Quick start
+## Choose a harness path
+
+The local `scripts/ace-bench.py` runner currently supports only the
+`trace_based` flash-agent configuration. Other `bench.yaml` files describe
+older or platform harness configurations; passing those agents to the local
+runner will not execute their pipelines.
 
 ```bash
-# 1. Build the agent's harness image (one-time, per machine);
-#    add --install to also install its host development dependencies
-bash agents/harness/<agent>/setup.sh
-
-# 2. Point the ITBench framework at the harness directory
-#    The framework writes scenario_data.json, runs agent-harness.yaml, reads the tar.
+# From the repository root, after completing agents/PREREQUISITES.md:
+python scripts/ace-bench.py flash-agent
 ```
 
 ---
@@ -52,7 +54,8 @@ are needed **on the agent's side**:
    Routing LLM calls through `OPENAI_BASE_URL` is required so the ACE sidecar
    can capture Langfuse traces for the certifier.
 
-Point the ITBench framework at `agents/harness/a2a-mcp-agent/` and provide the
+Run `bash agents/harness/a2a-mcp-agent/setup.sh`, point the ITBench framework at
+`agents/harness/a2a-mcp-agent/`, and provide the
 universal `scenario_data.json` schema below — no agent-specific harness file
 is needed.
 
@@ -148,4 +151,17 @@ harness/
   flash-agent/
     agent-harness.yaml
     setup.sh             ← builds ace-harness/flash-agent:local; --install also pip-installs into agents/flash-agent/.venv/
+  sre-agent-comprehensive/
+    agent-harness.yaml
+    setup.sh             ← builds ace-harness/sre-agent-comprehensive:local
+  sre-agent-crewai/
+    agent-harness.yaml
+    setup.sh             ← builds ace-harness/sre-agent-crewai:local
+  sre-agent-qwen/
+    agent-harness.yaml
+    setup.sh             ← reuses ace-harness/sre-agent:local
 ```
+
+The named-agent directories also contain `bench.yaml` configuration files;
+the A2A/MCP bridge does not. See [agent capabilities](../CAPABILITIES.md) for
+the role and coverage of each agent.

@@ -1,5 +1,10 @@
 # Installation Guide
 
+> **ACE monorepo:** If you already have `ace-monorepo`, work in
+> `agents/sre-agent/` and skip the standalone clone commands below. This guide
+> installs the Zero runner for direct development. For ACE platform deployment,
+> see [agent onboarding](../../docs/onboarding/02-onboard-an-agent.md).
+
 ## Prerequisites
 
 - **Python 3.12+**  (required - avoid 3.14 due to compatibility issues)

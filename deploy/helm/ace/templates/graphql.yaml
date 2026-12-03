@@ -12,6 +12,12 @@ spec:
     metadata:
       labels:
         app: graphql
+      annotations:
+        # FLASH_AGENT_MODEL (the platform-default agent model) reaches graphql via
+        # envFrom, which is read only at pod start: roll the pod when it changes,
+        # or a --restart updates the Secret while agents keep the old model.
+        {{- $env := .Values.env | default dict }}
+        checksum/agent-model: {{ printf "%s|%s|%s" ($env.FLASH_AGENT_MODEL | default "") ($env.MODEL_ALIAS | default "") ($env.AZURE_OPENAI_DEPLOYMENT | default "") | sha256sum }}
     spec:
       serviceAccountName: graphql
       {{- include "ace.imagePullSecrets" $ | nindent 6 }}

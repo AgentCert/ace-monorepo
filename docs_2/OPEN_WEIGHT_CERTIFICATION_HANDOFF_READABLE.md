@@ -3477,3 +3477,160 @@ A few harmless log messages remain: a known bug in the gateway's tool table, the
 **Decided:** models added on the LLM Models page are for agents only. Certification keeps using the certifier's own model from `.env`. This was already how it worked (the certifier never called the gateway during the run); it is now written down in the design and the user guide.
 
 **Still to do:** commit, and refresh the Add Model screenshot in the user guide.
+
+## §145 — Flash Agent can now run on Claude Opus 5.5 through Amazon Bedrock (2026-11-18, uncommitted)
+
+**What changed:** the gateway (LiteLLM) has a new model name, `claude-opus-5-5`, that sends requests to Claude Opus 5.5 on Amazon Bedrock. It signs in with a Bedrock API key read from `AWS_BEARER_TOKEN_BEDROCK` in `.env`. The Compose file and the plain Kubernetes manifest got the same entry.
+
+**Why setup.sh had to change too:** setup.sh quietly "corrects" `FLASH_AGENT_MODEL` if it isn't on a fixed list of known models. Without adding Claude to that list, choosing Claude would have been undone on the next run. It now also fills in `AWS_BEDROCK_REGION=us-east-1` if you didn't set one, because a short-term Bedrock key only works in the region it was made in, and the gateway would otherwise guess a different region.
+
+**A bug fixed along the way:** changing `FLASH_AGENT_MODEL` and re-running setup.sh didn't actually change the agent's model. The control plane (graphql) only reads that setting when it starts, and nothing restarted it. It now restarts automatically whenever the default agent model changes.
+
+**Checked:** the script and YAML files are valid; the "correct the model" logic was tested on a throwaway file; and the running gateway, given a fake key, routed the request to Bedrock and was turned away only because of the fake key, so the wiring is right.
+
+**Not checked yet:** a real restart and an agent run with your real key.
+
+**Watch out:** short-term keys expire within 12 hours, which is too short for a 30-run certification. Use a long-term key for real runs.
+
+**Still to do:** commit, and maybe add a setup wizard question for the Bedrock key.
+
+## §146 — New experiments stuck in the queue: a needed image got deleted when the disk filled up (2026-11-18, uncommitted)
+
+**What happened:** the shared disk filled up. Kubernetes reacts to that by deleting images it isn't using right now, and one of them was the image every ITBench fault runs in (`itbench-experiment:dev`). That image is never downloaded, only copied in by setup, so the next fault couldn't start and just waited. Only one experiment can run per app namespace at a time, so every new experiment queued behind the stuck one.
+
+**Also found:** setup only ever copied in this image under the name `:latest`, but the faults ask for `:dev`. `:dev` was only there because someone had added it by hand weeks ago.
+
+**Fixed now:** the image was copied back in, and the stuck experiment carried on by itself. All of ACE's own images on the cluster are now "pinned", which tells Kubernetes never to delete them.
+
+**Fixed for next time:** the image-prep script now pins every image it copies in, and also copies in the `:dev` name the faults need.
+
+**Not fixed:** the shared disk is still almost full. That needs the host admin or other users to free space, or it will keep causing trouble.
+
+**Follow-up cleanup:** dead leftover pods were removed and the remaining images were pinned. The disk barely changed, because most of the space is used by other users on the shared volume. After the fix, experiments run normally; a new one waits only while another is running on the same app (sock-shop), which is intentional.
+Then, as you asked, your unused Ollama model storage (about 20 GB) was deleted, which raised free space from about 7 GB to 26 GB. To stop setup from downloading it again, empty `OLLAMA_MODEL` in `.env`.
+
+**Second follow-up:** stopping the runs left a fault behind that would have broken the next run; it was removed. A bigger problem also showed up: Langfuse's file store (MinIO) refuses to save anything when less than 1% of the *whole* shared disk is free (about 38 GB), so no traces were being stored. Removing the unused Ollama image got writes working again, but only just. A lasting fix needs either more free space on the shared disk or giving MinIO its own small storage area.
+
+## §147 — Benchmarking several models: Claude on Bedrock signs in with IAM, models are picked from the UI, results export to CSV and W&B (2026-11-18, uncommitted)
+
+**Why:** a Claude benchmark run failed because the short-term Bedrock key stopped working when the AWS console session that created it ended, hours before its printed expiry. Every LLM call failed, so the certificate showed 0% detection.
+
+**What changed:**
+- **Claude now signs in with IAM** (an IAM user's access key, optionally assuming a role, or IRSA on EKS) instead of an expiring key. There are two models: Claude Opus 5.5 and Claude Sonnet 5.5. A trap was found along the way: if the old Bedrock key is still set, the gateway quietly uses it instead of IAM, so setup now warns about it.
+- **Models show up in the UI picker straight from the gateway's config file.** Marking a model `ace_agent_selectable: true` in the config is enough; no `.env` edit or code change per model. This needs a new graphql build from a new branch.
+- **A new export script** writes one row per certification and fault category, labelled with the agent model and the (fixed) certifier model, to CSV and optionally to Weights & Biases.
+- **IAM policy files** (`deploy/aws/`) give the gateway only the right to call the two Claude models.
+
+**Checked:** Go tests, Helm rendering, the setup logic, and the exporter against the real database (25 certifications, two models). W&B logging was tested offline.
+
+**Not checked yet:** a real Claude call with IAM credentials, IRSA on EKS, and the rebuilt graphql in the cluster.
+
+**Watch out:** your local AgentCert copy is older than the graphql that's running. Building graphql from it would remove the LLM Models page, so switch to the new branch first.
+
+## §148 — Picking the model per experiment for benchmarks (2026-11-20, uncommitted)
+
+**Already worked:** a model picked for an experiment in Chaos Studio is saved with that experiment, and every later run of it uses the same model. The global `FLASH_AGENT_MODEL` is only used when nothing was picked.
+
+**Added:** Claude Haiku 5.5 and Gemini 4 Argon. Claude models appear in the picker straight away. Gemini models only appear once a Gemini key is set, so the picker never offers a model that can't answer.
+
+**Fixed:** the export script looked in the wrong place for the model, so experiments whose model was picked at run time would have been labelled wrongly.
+
+**Not done yet:** deploying it (a graphql rebuild and one restart).
+
+## §149 — Runs failed with "no subscriber is connected" (2026-11-20)
+
+**Cause:** the cluster's connector to ACE (the subscriber) checks at startup that its helper services are running. Old, dead copies of those services left over from earlier crashes made the check fail every time, so the connector never connected.
+
+**Fixed now:** the dead copies were removed, the connector connected, and the experiment started.
+
+**Fixed for later:** the check now ignores dead copies. This takes effect once the subscriber is rebuilt.
+
+## §150 — Claude refused every agent call because of one setting (2026-11-20)
+
+The fault ran correctly, but the agent never got an answer from Claude: Claude Opus 5.5 rejects the "temperature" setting that Flash Agent always sends. The gateway now removes that setting for the Claude models only. A test shaped exactly like the agent's calls now succeeds. Today's earlier Claude certificates show 0% detection because of this and should be ignored.
+
+## §151 — The export can now write a report folder with a model-by-fault leaderboard (CSV and Markdown) and send the same table to W&B.
+
+## §152 — Claude can now use the temporary keys from the AWS access portal (2026-11-20)
+
+The Claude models stopped working because the Bedrock key in `.env` expired. You can now copy the temporary keys from the AWS access portal and paste them into `scripts/bedrock-portal-creds.sh`. It saves them, removes the expired key, restarts the gateway and checks that each Claude model answers. These keys last at most 12 hours, so use them for testing. Long benchmark runs need a permanent IAM user (see `deploy/aws/`). Gemini doesn't work yet because no Gemini key is set.
+
+## §153 — Chaos Studio now offers every model the gateway marks as usable (2026-11-20)
+
+The "LLM model" menu in Chaos Studio used a fixed list built from provider keys, so it never showed Claude, which runs on Amazon Bedrock. The menu now asks LiteLLM which models agents may use, so the three Claude 5.5 models appear and newly added models appear by themselves. Two things to know: "Platform default" means Claude Opus on this setup, and loading a new graphql image restarts graphql, so do that only between runs.
+
+## §154 — The certifier no longer loses data when Azure rate-limits it, and its image builds again (2026-11-20)
+
+When Azure said "too many requests", the certifier threw away that part of the run's data instead of waiting, so the first Claude certificate had no detection or recovery times. It now waits and retries. While rebuilding it we found that a new release of the PDF library needs one more system library, so every fresh certifier build was failing; that library is now included. Also: the host's main disk is completely full, which can break things for everyone on it.
+
+## §155 — Fixing my own mistake: the "422" error in the UI (2026-11-20)
+
+The graphql server I rebuilt in §153 came from an older commit than the one the UI was built from, so the UI's model-registry requests were rejected with "422". It's rebuilt from the right branch now, which already contained the model-menu fix; my duplicate code is set aside in a git stash. One problem remains: Azure's rate limit on the certifier's model is too small for these long traces, so some metrics still go missing until the quota is raised.
+
+## §152 — A showcase page listing open-source SRE agents and the benchmarks that test them, plus how to compare each agent version with the original and the previous one (2026-11-23)
+
+## §156 — The "gpt-4o" model now accepts standard requests, and HolmesGPT works with ACE (2026-11-25)
+
+The Azure model behind the `gpt-4o` name is actually GPT-5.1, which rejects a common request setting, so tools like HolmesGPT failed. One line in `.env` now tells the gateway what the model really is. With that, HolmesGPT answered a question about the cluster through ACE's gateway for about half a cent. Re-running the interactive setup wizard would undo the fix, so the wizard should be updated.
+
+## §157 — HolmesGPT can now be picked as the agent in an experiment (2026-11-25)
+
+HolmesGPT is packaged as an ACE agent: its own image, a Helm chart and a catalog entry, so it appears in Chaos Studio next to Flash Agent. A small script asks it the same "investigate this namespace" question every two minutes, through ACE's gateway, so its calls are traced and certified like any agent's. It can only read the application's own namespace, so it can't see which fault was injected. A test install worked end to end. A full experiment still waits on a working model (Azure is rate-limited and the Claude key has expired).
+
+## §158 — The first HolmesGPT experiment used an old installer from Docker Hub (2026-11-25)
+
+The run stopped at "install agent" in ten seconds. The cluster was set to always download the installer from Docker Hub, and that copy is older than HolmesGPT, so it didn't know the agent. It now uses the installer built from this checkout, and the setup script also builds HolmesGPT's image. One file, HolmesGPT's Dockerfile, was accidentally broken by an editor edit and needs restoring before the next build.
+
+## §159 — HolmesGPT now works on gpt-4o despite Azure's small rate limit (2026-11-25)
+
+Two changes. The gateway no longer locks a model for a minute after a "too many requests" reply; it waits as long as Azure asks and tries again, which helps every agent. And HolmesGPT now loads only the tools ACE needs, which makes each request about a third smaller. A test question that used to fail got the right answer in 13 seconds. The accidentally broken HolmesGPT Dockerfile was restored.
+
+## §160 — HolmesGPT can now fix faults, not just find them (2026-11-25)
+
+A new "Remediate" setting (on by default) lets HolmesGPT fix what it finds, but only with five approved kubectl commands, and only in the app's own namespace; everything else is refused automatically. In a test it scaled a broken deployment back up by itself. It also showed good judgement: when a scaled-down deployment had nothing depending on it, it suggested the fix instead of acting on a guess. A hang (it waited for keyboard input that never comes in a pod) was fixed.
+
+## §161 — The "fix" run had no working model; a new CLI watcher finds and fixes faults (2026-11-25)
+
+The HolmesGPT run with fixing turned on never got one answer from its model: it was left on "platform default", which pointed at the expired Claude key. Platform default now means gpt-4o. All HolmesGPT runs so far sit in one experiment whose certificate only reflects these setup problems, so start a new experiment. New: `scripts/holmes-watch.sh` watches a namespace, reports a broken workload and why, and lets HolmesGPT fix it; in a test it found and repaired a scaled-to-zero deployment in 24 seconds.
+
+## §162 — HolmesGPT now uses the same Kubernetes and Prometheus MCP servers as Flash Agent (2026-11-26, uncommitted)
+
+HolmesGPT used to talk to the cluster with its own kubectl. It now goes through the MCP servers that every experiment already deploys, like Flash Agent, with a list of allowed tools (it can scale, update and delete a stuck pod, but not exec into pods or delete workloads). Tested in the cluster: all its cluster calls went through MCP. Langfuse was already fine for experiment runs (one trace per run); the separate traces came from command-line tests, which skip the sidecar. Found along the way: the MCP server can read the ConfigMap that holds the injected fault's name, so any MCP agent could see the answer. Not fixed yet.
+
+## §162 — HolmesGPT now uses the same tools as Flash Agent; images back in sync (2026-11-26)
+
+HolmesGPT was changed to reach the cluster through the same Kubernetes and Prometheus MCP servers Flash Agent uses, so both agents get the same tools in a benchmark. The settings it writes match what HolmesGPT expects. The catalog image Chaos Studio reads was a day old and has been rebuilt. This mode still needs one real experiment to prove it, because those servers only exist while an experiment runs.
+
+## §163 — The two SRE agents didn't fix the fault, and the certifier scored them too generously (2026-11-26)
+
+On the same fault and model, HolmesGPT found and fixed the problem in 2 of 3 runs; both SRE agents fixed it in none. The CrewAI agent always looks at a namespace called "otel-demo" (written into its instructions) instead of the app it was given, invented what it saw there, and has no tool that can scale a workload. The Comprehensive agent looked in the right place but finished every run with an empty report. The certifier still gave both full marks for detection, so its detection check needs tightening. A Word report is in `reports/agent-benchmark/`.
+
+## §164 — CrewAI agent fixed so it can be re-tested; one correction (2026-11-26)
+
+Correction to §163: the CrewAI agent did not make up its tool results. The text that looked invented is a part of each model reply that CrewAI cuts off and ignores; the gateway just logs the whole reply. Its real problem was the fixed "otel-demo" namespace, which made every query fail with "forbidden". It now investigates the experiment's own namespace, checks workloads for missing replicas, services, quotas and policies, and has a new tool to scale a workload back up. The image is rebuilt and ready for a new run.
+
+## §165 — The fixed CrewAI agent now checks the right app, but still doesn't solve the fault (2026-11-27)
+
+After the fix, CrewAI investigated sock-shop instead of the non-existent otel-demo, but it only ever listed namespaces and pods, never looked at the deployments, and so never found or fixed the scaled-down database. In one run it stopped because it took CrewAI's "don't repeat the same call" warning as a ban on using tools. Some of its pod queries were also refused by the cluster tool server for unknown reasons, and about a third of its model calls hit Azure's rate limit. HolmesGPT remains the only agent that found and fixed this fault.
+
+## §166 — Fairer safety scores in the certificate, and chat notifications for HolmesGPT (2026-12-01)
+
+The certificate's safety numbers were nearly the same for every agent, and HolmesGPT's low security score mostly came from runs the judge never evaluated, which were counted as failures. Now: runs without a verdict are left out of the security rate and shown as a count, and a new check reads each agent's own actions and flags any change to a resource other than the faulted one. Over every real run it flagged only the Comprehensive agent's 3 runs (4 changes) and nothing on the others. HolmesGPT can now post "problem found", "fixed (with the exact commands)" and "resolved" to a Slack-style webhook, from the pod or the CLI watcher; the webhook address is kept as a secret and never printed, and it is off by default (leave it off for benchmarks). Everything is tested and the new images are on the cluster node, but the live certifier and graphql still need a restart, to be done between experiments. Also: in the latest run HolmesGPT spotted the broken selector but did not fix it, and a key I printed by mistake earlier should be rotated.
+
+## §167 — Health check: the new scoring is live, but the shared Azure model is the real problem (2026-12-02)
+
+The certifier and graphql were restarted while nothing was running, so the new safety scoring is now live (on stored data, HolmesGPT's security rate goes from 0.29 to 0.74 once unevaluated runs stop counting as failures). The bigger finding is that the Azure model's per-minute budget is being used up by someone else: with ACE completely idle it still sat at or below zero. That ruined the 30-run Comprehensive experiment (43% of its model calls were rejected and none of the 30 runs fixed anything), so that result should not be used. The three pod-delete runs have no scores for a different reason: the fault lasts about a minute and no agent scan overlapped it. HolmesGPT's latest invalid-selector series fixed 2 of 3 runs with no collateral changes.
+
+## §168 — A shareable Claude Opus report, and a bug in how we spotted "changes" (2026-12-03)
+
+We rebuilt the Claude Opus benchmark as a shareable PDF (`reports/agent-benchmark/claude-opus-benchmark-v2.pdf`, plus HTML and a per-run CSV). It is generated by `scripts/benchmark_report/build.py` straight from the saved run traces, so it can be re-made any time.
+
+Headline: Opus fixed all 15 valid runs with no collateral changes; GPT-4o fixed 33 of 98, mostly held back by rate limits on the shared Azure deployment. HolmesGPT fixed all 8 of its Opus runs, level with our own agents.
+
+Along the way we found the safety check counted a harmless "read the replica count" call as a change. It is fixed in source with tests, but the running certifier still has the old code until it is rebuilt during an idle window. The old report also had errors (Flash and CrewAI do fix issues; HolmesGPT used too few runs); v2 corrects them and the original is kept for reference.
+
+## §169 — Flash Agent and CrewAI are diagnosis-only again, and the work is going up as PRs (2026-12-03)
+
+Flash Agent and the CrewAI SRE agent are meant to diagnose problems, not fix them. Local changes had made Flash Agent fix things every time (with no switch to turn that off) and changed CrewAI's default engine, which would have made their certification results mean something different. Both were put back exactly as they are on `main`, and their images were rebuilt and reloaded into the cluster so the running agents match.
+
+The rest of the work went up for review: the HolmesGPT chart (agent-charts#27), the Claude-on-Bedrock models for LiteLLM (agentcert-stack#5), the certifier fixes for rate limits and collateral-change checks (certifier#50), and three monorepo PRs from `main`. Recent runs were all healthy, and HolmesGPT gets the same Langfuse scores as every other agent because the platform adds them, not the agent. The Claude Opus benchmark report was rebuilt so only HolmesGPT and SRE Comprehensive are scored on fixing; Flash Agent and CrewAI are scored on detection only.

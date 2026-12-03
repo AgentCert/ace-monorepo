@@ -161,6 +161,12 @@ storage:
 # ── LiteLLM config ────────────────────────────────────────────────────────────
 # Leave empty here — setup.sh injects the real config via values-env.yaml.
 litellm:
+  # IRSA / EKS Pod Identity for Amazon Bedrock: when set, LiteLLM runs as a
+  # dedicated "litellm" ServiceAccount with these annotations, e.g.
+  #   eks.amazonaws.com/role-arn: arn:aws:iam::<acct>:role/ace-litellm-bedrock
+  # setup.sh fills this from AWS_BEDROCK_IRSA_ROLE_ARN in .env.
+  serviceAccount:
+    annotations: {}
   config: |
     # placeholder — injected by scripts/setup.sh via values-env.yaml
     model_list: []

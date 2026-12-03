@@ -78,6 +78,17 @@ _STOP_MARKER = "\nObservation:"
 _TEMPERATURE = float(os.environ.get("SRE_AGENT_TEMPERATURE", "0.2") or "0.2")
 
 
+def _end_with_user_turn(messages: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """CrewAI's ReAct executor can leave its own last output (an assistant
+    message) at the end of the conversation. OpenAI models treat that as
+    context, but Claude models (Bedrock, Anthropic) treat it as a prefill and
+    newer ones reject it with "This model does not support assistant message
+    prefill". A trailing user turn works for every provider."""
+    if messages and messages[-1].get("role") == "assistant":
+        return [*messages, {"role": "user", "content": "Continue."}]
+    return messages
+
+
 def _build_llm_params(llm: "LLM", messages: List[Dict[str, str]]) -> Dict[str, Any]:
     """Same param set as crewai.LLM.call(), except:
     - `stop` is always omitted — the marker is stripped client-side instead
@@ -92,7 +103,7 @@ def _build_llm_params(llm: "LLM", messages: List[Dict[str, str]]) -> Dict[str, A
     """
     params = {
         "model": llm.model,
-        "messages": messages,
+        "messages": _end_with_user_turn(messages),
         "timeout": llm.timeout,
         "temperature": llm.temperature,
         "top_p": llm.top_p,

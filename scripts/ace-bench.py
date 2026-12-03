@@ -304,7 +304,8 @@ def append_result(results_file: Path, record: dict) -> None:
 
 def run_trace_based_pipeline(cfg: dict, harness_dir: Path, output_dir: Path,
                               env_vars: dict, resume: bool,
-                              runs_override: int | None) -> Path:
+                              runs_override: int | None,
+                              repeats_override: int | None) -> Path:
     """Run the trace-based pipeline (LitmusChaos fault injection + Langfuse traces).
 
     Requires:
@@ -314,7 +315,7 @@ def run_trace_based_pipeline(cfg: dict, harness_dir: Path, output_dir: Path,
 
     Pipeline per fault per run:
       submit ChaosEngine → run agent via harness → capture trace_id → Phase 0+1
-    Then Phase 2+3+4 over all accumulated metrics.
+    Then Phase 2+3 over all accumulated metrics.
     """
     tb_cfg = cfg.get("trace_based", {})
     engines_dir = _resolve_path(tb_cfg.get("engines_dir", ".tmp/mass-execution"))
@@ -354,7 +355,10 @@ def run_trace_based_pipeline(cfg: dict, harness_dir: Path, output_dir: Path,
         session_id_file.write_text(benchmark_session_id)
     log(f"benchmark session_id={benchmark_session_id}")
 
-    repeat_per_fault = tb_cfg.get("repeat_per_fault", 1)
+    repeat_per_fault = (
+        repeats_override if repeats_override is not None
+        else tb_cfg.get("repeat_per_fault", 1)
+    )
 
     done_counts: dict[str, int] = {}
     for r in load_results(results_file):
@@ -569,27 +573,26 @@ def _resolve_path(p: str | Path) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="ace-bench",
-        description="Run the full ACE benchmarking pipeline for an agent.",
+        description="Run the local trace-based ACE benchmark (included harness: flash-agent).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python scripts/ace-bench.py ciso-agent
-  python scripts/ace-bench.py sre-agent --resume
-  python scripts/ace-bench.py flash-agent --skip-setup --runs 5
+  python scripts/ace-bench.py flash-agent
+  python scripts/ace-bench.py flash-agent --skip-setup --runs 5 --runs-per-fault 1
 
-The agent name must match a folder under agents/ and agents/harness/.
+The agent name must match a folder under agents/ and agents/harness/ with a
+trace_based bench.yaml. Other agent pipelines run through AgentCert workflows.
 Pipeline config is read from agents/harness/<agent>/bench.yaml.
         """,
     )
-    parser.add_argument("agent", help="Agent folder name (e.g. ciso-agent)")
+    parser.add_argument("agent", help="Agent folder name (included harness: flash-agent)")
     parser.add_argument(
         "--output-dir", metavar="DIR",
         help="Where to write all outputs (default: .tmp/bench/<agent>)",
     )
     parser.add_argument(
         "--runs", type=int, metavar="N",
-        help="Override the number of runs (SRE/trace_based: scenarios to run; "
-             "CISO: runs per scenario-type from bench.yaml is used unless this is set)",
+        help="Limit the number of fault engine files to run",
     )
     parser.add_argument(
         "--runs-per-fault", type=int, metavar="N", dest="runs_per_fault",
@@ -613,6 +616,9 @@ Pipeline config is read from agents/harness/<agent>/bench.yaml.
         help="Skip the certifier pipeline (run scenarios only)",
     )
     args = parser.parse_args()
+    for flag, value in (("--runs", args.runs), ("--runs-per-fault", args.runs_per_fault)):
+        if value is not None and value < 1:
+            parser.error(f"{flag} must be a positive integer")
 
     # Locate harness
     harness_dir = REPO / "agents" / "harness" / args.agent
@@ -662,7 +668,8 @@ Pipeline config is read from agents/harness/<agent>/bench.yaml.
     if not args.skip_scenarios:
         if pipeline == "trace_based":
             metrics_dir = run_trace_based_pipeline(cfg, harness_dir, output_dir,
-                                                    env_vars, args.resume, args.runs)
+                                                    env_vars, args.resume, args.runs,
+                                                    args.runs_per_fault)
         else:
             die(
                 f"Unknown pipeline type: {pipeline!r}. "

@@ -333,42 +333,14 @@ In `chaos-charts/experiments/<app>-itbench/experiment.yaml`:
 > **Note:** the installer escapes `:` and `,` inside `--set` values, because Helm treats
 > them as nested-key and key-value separators. URLs pass through safely.
 
-### Step 6 — Add the offline benchmark harness *(optional)*
+### Step 6 — Validate the agent
 
-Required only to run `python scripts/ace-bench.py <agent-name>`. Three files under
-`agents/harness/<agent-name>/`:
-
-**`setup.sh`** — idempotent dependency install:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-AGENT_DIR="$(cd "$(dirname "$0")/../../my-sre-agent" && pwd)"
-python3 -m venv "${AGENT_DIR}/.venv"
-"${AGENT_DIR}/.venv/bin/pip" install -r "${AGENT_DIR}/requirements.txt"
-```
-
-**`agent-harness.yaml`** — one agent invocation:
-
-```yaml
-path_to_data_provided_by_scenario: /tmp/agent/scenario_data.json
-path_to_data_pushed_to_scenario:   /tmp/agent/agent_data.tar
-run:
-  command: ["/bin/bash"]
-  args:
-    - -c
-    - |
-      # invoke the agent, then tar its artefacts to the output path
-```
-
-**Harness contract:**
-
-| Direction | Path |
-|---|---|
-| Input — scenario description | `/tmp/agent/scenario_data.json` |
-| Output — all artefacts | `/tmp/agent/agent_data.tar` |
-
-**`bench.yaml`** — scenario list and `runs_per_fault`.
+Run a platform experiment to validate a newly onboarded agent; see
+[Running your first experiment](../setup/running-an-experiment.md). The local
+`scripts/ace-bench.py` CLI currently implements the trace-based pipeline for
+`flash-agent` only. Harness directories under `agents/harness/` are not a
+generic requirement for onboarding another agent. See
+[`agents/README.md`](../../agents/README.md) for the current benchmark paths.
 
 ### Step 7 — Document capabilities
 
@@ -412,7 +384,7 @@ Confirm in order:
 | 6 | Registered in the agent catalog with `contextInjection` | `agents.chartserviceversion.yaml` |
 | 7 | Installer image rebuilt | `make build-push` |
 | 8 | `agentFolder` wired into the workflow | `experiments/<app>-itbench/experiment.yaml` |
-| 9 | Harness added *(only for `ace-bench.py`)* | `agents/harness/<agent>/` |
+| 9 | Agent validated through a platform experiment | [Running your first experiment](../setup/running-an-experiment.md) |
 | 10 | Capabilities documented | `agents/CAPABILITIES.md` |
 
 ---

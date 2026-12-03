@@ -1,5 +1,11 @@
 # CISO Agent
 
+> **ACE monorepo:** This directory is a tracked copy of the agent source.
+> For an ACE platform run, use [agent onboarding](../../docs/onboarding/02-onboard-an-agent.md)
+> and the [harness adapter](../harness/README.md). The commands below run the
+> agent directly for development; from an existing `ace-monorepo` checkout,
+> start in `agents/ciso-agent` and skip the clone step.
+
 CISO (Chief Information Security Officer) agents automate compliance assessments using specialized tools. They generate policies (e.g., Kyverno, OPA Rego) from natural language, automate evidence collection, integrate with GitOps workflows, and deploy policies for assessment. Additionally, they utilize available tools to develop actionable plans aligned with high-level goals. These capabilities streamline compliance processes, enhance operational efficiency, and provide technical support to CISOs. The agents are built using the open-source frameworks CrewAI and LangGraph.
 
 
@@ -43,10 +49,10 @@ The above text is an example of ciso task scenarios.
 
 Please keep this goal text for running the agent later.
 
-### 2. Clone this repository
+### 2. Clone the standalone agent repository (skip inside ACE)
 
 ```bash
-$ git clone https://github.com/IBM/it-bench-ciso-caa-agent.git
+$ git clone https://github.com/IBM/it-bench-ciso-caa-agent.git ciso-agent
 $ cd ciso-agent
 ```
 
@@ -68,7 +74,7 @@ This command could take a several minutes normally.
 
 **NOTE**: This step is necessary only for the first time and when you need to update the image to reflect updates in the agent code.
 
-### 3. Create `.env` file and set LLM API credentials
+### 4. Create `.env` file and set LLM API credentials
 
 To run ciso-agent, you need a LLM API access which is compatible with LiteLLM.
 
@@ -109,7 +115,7 @@ LLM_PARAMS = '{"api-version": "<API_VERSION>"}'
 
 Any location is fine for `.env` file, but the file needs to be mountable by the agent container later.
 
-### 4. Start the agent
+### 5. Start the agent
 
 Now, ready to run the agent.
 
@@ -163,7 +169,7 @@ When the agent displays logs similar to the image below and the Docker/Podman pr
 
 <img src="img/agent_log_example_result.png" alt="Example agent log for results">
 
-### 5. Evaluation
+### 6. Evaluation
 
 Once the agent completes its work, you can proceed with the evaluation step for the task scenario.
 

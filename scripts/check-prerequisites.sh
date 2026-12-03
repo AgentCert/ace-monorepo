@@ -164,6 +164,21 @@ else
     fi
 fi
 
+# Rootless Docker maps container processes to the same host user. A Kind
+# cluster with ACE, the target app, and monitoring can exhaust the default
+# 128 inotify instances during startup (Grafana reports this as an fsnotify
+# watcher error). This limit is host-wide and cannot be raised from a rootless
+# container, so give the operator the exact host-side action before deploy.
+if command -v kind >/dev/null 2>&1 && [[ -r /proc/sys/fs/inotify/max_user_instances ]]; then
+    _inotify_instances="$(</proc/sys/fs/inotify/max_user_instances)"
+    if [[ "${_inotify_instances}" =~ ^[0-9]+$ ]] && (( _inotify_instances < 1024 )); then
+        warn "Host fs.inotify.max_user_instances=${_inotify_instances}; ACE Kind workloads may exhaust this during startup. Recommend 1024."
+        warn "  Run on the host: sudo sysctl -w fs.inotify.max_user_instances=1024"
+        warn "  Persist across reboot: echo fs.inotify.max_user_instances=1024 | sudo tee /etc/sysctl.d/99-ace-inotify.conf"
+    fi
+    unset _inotify_instances
+fi
+
 if ! command -v kubectl >/dev/null 2>&1; then
     warn "kubectl not found -- only needed if you plan to deploy to Kubernetes (skip if Compose-only)."
     warn "  curl -LO \"https://dl.k8s.io/release/\$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl\" && chmod +x kubectl && sudo mv kubectl /usr/local/bin/"

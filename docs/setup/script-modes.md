@@ -12,9 +12,9 @@ nav_order: 90
 
 | Command | What it does | Does it deploy? |
 |---|---|---|
-| `./scripts/setup.sh` | **Builds images and exits.** It `exec`s `build-and-push.sh` on line 176 and is replaced by it, so no `.env` is written, no cluster is created and no wizard is shown. | **No** |
+| `./scripts/setup.sh` | **Builds images and exits.** It `exec`s `build-and-push.sh`, so no `.env` is written, no cluster is created and no wizard is shown. | **No** |
 | `./scripts/setup.sh --deploy` | The installation wizard: writes `.env`, builds, creates/reuses the cluster, installs ACE, connects the chaos infrastructure. | Yes |
-| `./scripts/setup.sh --restart` | Re-applies the saved `.env` with no prompts. | Yes |
+| `./scripts/setup.sh --restart` | Re-applies the saved `.env` without configuration questions; an interactive run may ask for the deployment method. | Yes |
 
 A successful build-only run ends exactly like this, and then stops:
 

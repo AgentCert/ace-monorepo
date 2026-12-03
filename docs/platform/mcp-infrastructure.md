@@ -10,15 +10,15 @@ nav_order: 6
 Stage 4 of the per-namespace install brings up the **MCP (Model Context Protocol)
 servers** that the AI agents under test talk to. These servers are the bridge
 between LLM-driven reasoning and live Kubernetes / Prometheus state — agents like
-[`flash-agent`](../../flash-agent/) consume their tool catalogues via JSON-RPC 2.0
+[`flash-agent`](../../agents/flash-agent/) consume their tool catalogues via JSON-RPC 2.0
 and never call the Kubernetes API or PromQL directly.
 
 This document covers what the subscriber installs in stage 4, how the placeholders
 are filled in, and how agents discover the result.
 
-Manifest: [`chaoscenter/graphql/server/manifests/namespace/4b_mcp_tools_deployment.yaml`](../chaoscenter/graphql/server/manifests/namespace/4b_mcp_tools_deployment.yaml)
+Manifest: [`chaoscenter/graphql/server/manifests/namespace/4b_mcp_tools_deployment.yaml`](../../AgentCert/chaoscenter/graphql/server/manifests/namespace/4b_mcp_tools_deployment.yaml)
 (172 lines).
-RBAC: [`4a_mcp_tools_rbac.yaml`](../chaoscenter/graphql/server/manifests/namespace/4a_mcp_tools_rbac.yaml).
+RBAC: [`4a_mcp_tools_rbac.yaml`](../../AgentCert/chaoscenter/graphql/server/manifests/namespace/4a_mcp_tools_rbac.yaml).
 
 ---
 
@@ -88,7 +88,7 @@ http://prometheus-mcp-server.sock-shop.svc.cluster.local:9090/sse
 ```
 
 (The `/sse` path is the JSON-RPC + Server-Sent-Events endpoint — see
-[`flash-agent`'s `mcp/client.py`](../../flash-agent/mcp/client.py).)
+[`flash-agent`'s `mcp/client.py`](../../agents/flash-agent/mcp/client.py).)
 
 ---
 
@@ -131,7 +131,7 @@ These are off-the-shelf MCP servers — the platform doesn't build them.
 Exposes typed tools for the Kubernetes API: pods, deployments, services, events,
 namespaces, logs. Each tool's input schema declares whether a `namespace`
 parameter is supported, which is what the
-[flash-agent scope-discovery algorithm](../../flash-agent/README.md#mcp-scope-discovery)
+[flash-agent scope-discovery algorithm](../../agents/flash-agent/README.md#mcp-scope-discovery)
 keys off of when deciding "this server is namespace-scoped" vs "this server is
 cluster-scoped".
 
@@ -149,11 +149,11 @@ probe (not HTTP) because earlier images didn't implement an HTTP health endpoint
 The agents themselves run with whatever RBAC the agent chart grants. The MCP
 servers are deployed with `runAsUser: 65532` (non-root, distroless-style) and
 `allowPrivilegeEscalation: false`. Their `ServiceAccount`s carry only the
-permissions defined in [`4a_mcp_tools_rbac.yaml`](../chaoscenter/graphql/server/manifests/namespace/4a_mcp_tools_rbac.yaml).
+permissions defined in [`4a_mcp_tools_rbac.yaml`](../../AgentCert/chaoscenter/graphql/server/manifests/namespace/4a_mcp_tools_rbac.yaml).
 
 The agent under test is therefore confined to what the MCP servers permit —
 which is what makes the [scope-discovery probe in
-flash-agent](../../flash-agent/README.md#mcp-scope-discovery) useful: it lets the
+flash-agent](../../agents/flash-agent/README.md#mcp-scope-discovery) useful: it lets the
 agent figure out "I can only see namespace `sock-shop`" without anyone hand-
 writing that into the prompt.
 
@@ -163,6 +163,6 @@ writing that into the prompt.
 
 - [`architecture.md`](architecture.md) — where stage 4 sits in the install pipeline
 - [`agent-registry.md`](agent-registry.md) — how the helm bridge wires `MCP_URLS`
-- [`../../flash-agent/README.md`](../../flash-agent/README.md) — the consumer's view
+- [`../../flash-agent/README.md`](../../agents/flash-agent/README.md) — the consumer's view
 - [`../../app-charts/README.md`](../../app-charts/README.md) — alternative MCP server
   deployments shipped inside the target app

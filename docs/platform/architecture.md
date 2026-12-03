@@ -121,13 +121,13 @@ Every service has its own multi-stage Dockerfile and is built + pushed independe
 
 | Service | Path | Language | Default port | Image | Responsibilities |
 |---|---|---|---|---|---|
-| **GraphQL API** | [`chaoscenter/graphql/server`](../chaoscenter/graphql/server) | Go 1.24 | `:8080` | `agentcert/litmusportal-server` | Schema, resolvers, MongoDB persistence, Langfuse tracer, Helm bridge to install registered agents |
-| **Authentication** | [`chaoscenter/authentication`](../chaoscenter/authentication) | Go 1.24 | `:3000` REST, `:3030` gRPC | `agentcert/litmusportal-auth-server` | JWT issuance / verification, project membership, user CRUD |
-| **Web** | [`chaoscenter/web`](../chaoscenter/web) | React + TypeScript (Webpack) | `:2001` HTTPS (dev) | `agentcert/litmusportal-frontend` | SPA bundled with nginx on `ubi8-minimal` in production |
-| **Dex** | [`chaoscenter/dex-server`](../chaoscenter/dex-server) | Go | `:5556` | `agentcert/dex-server` | OIDC provider used for SSO |
-| **Subscriber** | [`chaoscenter/subscriber`](../chaoscenter/subscriber) | Go | in-cluster | `agentcert/litmusportal-subscriber` | Runs inside each target cluster, talks home over gRPC, dispatches Argo workflows, reports run status back |
-| **Event tracker** | [`chaoscenter/event-tracker`](../chaoscenter/event-tracker) | Go | in-cluster | `agentcert/event-tracker` | Watches K8s events and triggers `ChaosEngine`s on matching rules |
-| **Upgrade agents** | [`chaoscenter/upgrade-agents`](../chaoscenter/upgrade-agents) | Go | one-shot | — | Per-version migration tooling for registered agents |
+| **GraphQL API** | [`chaoscenter/graphql/server`](../../AgentCert/chaoscenter/graphql/server) | Go 1.24 | `:8080` | `agentcert/litmusportal-server` | Schema, resolvers, MongoDB persistence, Langfuse tracer, Helm bridge to install registered agents |
+| **Authentication** | [`chaoscenter/authentication`](../../AgentCert/chaoscenter/authentication) | Go 1.24 | `:3000` REST, `:3030` gRPC | `agentcert/litmusportal-auth-server` | JWT issuance / verification, project membership, user CRUD |
+| **Web** | [`chaoscenter/web`](../../AgentCert/chaoscenter/web) | React + TypeScript (Webpack) | `:2001` HTTPS (dev) | `agentcert/litmusportal-frontend` | SPA bundled with nginx on `ubi8-minimal` in production |
+| **Dex** | [`chaoscenter/dex-server`](../../AgentCert/chaoscenter/dex-server) | Go | `:5556` | `agentcert/dex-server` | OIDC provider used for SSO |
+| **Subscriber** | [`chaoscenter/subscriber`](../../AgentCert/chaoscenter/subscriber) | Go | in-cluster | `agentcert/litmusportal-subscriber` | Runs inside each target cluster, talks home over gRPC, dispatches Argo workflows, reports run status back |
+| **Event tracker** | [`chaoscenter/event-tracker`](../../AgentCert/chaoscenter/event-tracker) | Go | in-cluster | `agentcert/event-tracker` | Watches K8s events and triggers `ChaosEngine`s on matching rules |
+| **Upgrade agents** | [`chaoscenter/upgrade-agents`](../../AgentCert/chaoscenter/upgrade-agents) | Go | one-shot | — | Per-version migration tooling for registered agents |
 
 Base images: `golang:1.24` → `ubi9-minimal` for Go services; `node:18` → `ubi8-minimal`
 + nginx for the SPA.
@@ -173,7 +173,7 @@ for each *infra* cluster the subscriber lands in.
 
 ### Top-level (control cluster only)
 
-[`chaoscenter/manifests/`](../chaoscenter/manifests/) — applied once on the cluster
+[`chaoscenter/manifests/`](../../AgentCert/chaoscenter/manifests/) — applied once on the cluster
 running the API + UI:
 
 | File | What it installs |
@@ -185,7 +185,7 @@ running the API + UI:
 
 ### Per-namespace (each infra cluster)
 
-[`chaoscenter/graphql/server/manifests/namespace/`](../chaoscenter/graphql/server/manifests/namespace/)
+[`chaoscenter/graphql/server/manifests/namespace/`](../../AgentCert/chaoscenter/graphql/server/manifests/namespace/)
 — applied **per registered infra**. The subscriber substitutes
 `#{PLACEHOLDER}` tokens (e.g. `#{INFRA_NAMESPACE}`, `#{KUBERNETES_MCP_SERVER_IMAGE}`)
 at install time using the registered infra's configuration:
@@ -235,7 +235,7 @@ Mongo is brought up as a single-node replica set in dev (admin auth, default
 | | [`chaos-charts`](../../chaos-charts/) — fault catalogue (ChaosHub source) |
 | | [`agent-sidecar`](../../agent-sidecar/) — stamps experiment identity on LLM calls |
 | | [`agentcert-stack`](../../agentcert-stack/) — LiteLLM bootstrap |
-| | [`flash-agent`](../../flash-agent/) — reference agent under test |
+| | [`flash-agent`](../../agents/flash-agent/) — reference agent under test |
 | | [`certifier`](../../certifier/) — trace → 12-section report pipeline |
 
 AgentCert never embeds the agents or apps it deploys — it only references them by

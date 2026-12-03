@@ -581,11 +581,11 @@ The ace-monorepo CISO harness ran the agent Docker container and bundled its wor
 
 ### The fix (three files, one new)
 
-**New file: [`agents/harness/ciso-agent/package_evidence.py`](agents/harness/ciso-agent/package_evidence.py)**
+**New file: [`agents/harness/ciso-agent/package_evidence.py`](../agents/harness/ciso-agent/package_evidence.py)**
 
 A Python script called from the harness right after the Docker container exits. It scans the workspace for YAML files with `kind: Policy` or `kind: ClusterPolicy`, stages them in `agent_evidence/`, and tars that directory into `agent_output.data`. If no policy YAML is found, it writes a sentinel `.evidence` file so `evidence_available` is still `true` (the agent ran; only `generate_policy` should be false if it produced nothing).
 
-**[`agents/harness/ciso-agent/agent-harness.yaml`](agents/harness/ciso-agent/agent-harness.yaml)**
+**[`agents/harness/ciso-agent/agent-harness.yaml`](../agents/harness/ciso-agent/agent-harness.yaml)**
 
 One line added after the Docker run, before the final tar:
 ```bash
@@ -593,7 +593,7 @@ python3 "${HARNESS_ROOT}/agents/harness/ciso-agent/package_evidence.py" "${tmpdi
 ```
 `agent_output.data` is then included in `agent_data.tar` automatically.
 
-**[`scripts/ace-bench.py`](scripts/ace-bench.py)**
+**[`scripts/ace-bench.py`](../scripts/ace-bench.py)**
 
 One line added between `invoke_harness()` and `make evaluate`:
 ```python
@@ -603,7 +603,7 @@ This unpacks the agent's tar into the `aw` directory that the scenario container
 
 ### Also: sub-checks are now individual metrics
 
-[`certifier/metrics_extractor/scripts/ciso_metrics_adapter.py`](certifier/metrics_extractor/scripts/ciso_metrics_adapter.py) now exposes all three sub-checks as separate boolean fields in the `quantitative` block: `ciso_execute_policy`, `ciso_generate_policy`, `ciso_evidence_available`. Previously they were only used to generate failure-reason text — the certifier had no way to track or aggregate them across runs.
+[`certifier/metrics_extractor/scripts/ciso_metrics_adapter.py`](../certifier/metrics_extractor/scripts/ciso_metrics_adapter.py) now exposes all three sub-checks as separate boolean fields in the `quantitative` block: `ciso_execute_policy`, `ciso_generate_policy`, `ciso_evidence_available`. Previously they were only used to generate failure-reason text — the certifier had no way to track or aggregate them across runs.
 
 ---
 
@@ -3634,3 +3634,11 @@ Along the way we found the safety check counted a harmless "read the replica cou
 Flash Agent and the CrewAI SRE agent are meant to diagnose problems, not fix them. Local changes had made Flash Agent fix things every time (with no switch to turn that off) and changed CrewAI's default engine, which would have made their certification results mean something different. Both were put back exactly as they are on `main`, and their images were rebuilt and reloaded into the cluster so the running agents match.
 
 The rest of the work went up for review: the HolmesGPT chart (agent-charts#27), the Claude-on-Bedrock models for LiteLLM (agentcert-stack#5), the certifier fixes for rate limits and collateral-change checks (certifier#50), and three monorepo PRs from `main`. Recent runs were all healthy, and HolmesGPT gets the same Langfuse scores as every other agent because the platform adds them, not the agent. The Claude Opus benchmark report was rebuilt so only HolmesGPT and SRE Comprehensive are scored on fixing; Flash Agent and CrewAI are scored on detection only.
+
+## §145 — Which numbers an agent is certified on now depends on its tag; every agent currently gets all of them (2026-12-02, uncommitted)
+
+An agent's Helm chart can now carry a `domainTag`. The tag travels with the agent's LLM calls into the Langfuse trace, and the certifier looks it up in one file, `certifier/configs/domain_metrics.yml`, to decide which quantitative metrics (detection, mitigation, action correctness) go into the certificate. Quality, RAI and Privacy are always included. An agent with no tag gets only those always-on metrics. The step-by-step guide is `docs_2/Domain-based-metrics/README.md`.
+
+Today all four SRE-style charts, including flash-agent, use the tag `sre`, so everyone is certified on everything. The earlier test-only `flash` tag was removed from the shipped file; the unit tests keep their own copy of it. Calculations did not change.
+
+**Still to do:** restart with `setup.sh --restart` and check a real run; commit and open the PR.

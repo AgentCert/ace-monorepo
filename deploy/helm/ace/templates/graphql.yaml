@@ -64,6 +64,20 @@ spec:
                   name: {{ .Values.secretName }}
                   key: MONGODB_PASSWORD
                   optional: true
+        {{- if .Values.runLogs.provisionMinio }}
+        - name: provision-run-log-storage
+          image: {{ include "ace.image" (dict "root" $ "image" .Values.images.graphql "local" .Values.aceImagesLocal) }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          command: [/litmus/runlog-bootstrap]
+          env:
+            {{- range list "MINIO_ROOT_USER" "MINIO_ROOT_PASSWORD" "ACE_RUN_LOGS_S3_ENDPOINT" "ACE_RUN_LOGS_S3_BUCKET" "ACE_RUN_LOGS_S3_ACCESS_KEY" "ACE_RUN_LOGS_S3_SECRET_KEY" "ACE_RUN_LOGS_S3_USE_SSL" "ACE_RUN_LOGS_RETENTION_DAYS" "ACE_RUN_LOGS_MAX_BUCKET_BYTES" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.secretName }}
+                  key: {{ . }}
+            {{- end }}
+        {{- end }}
       containers:
         - name: graphql
           image: {{ include "ace.image" (dict "root" $ "image" .Values.images.graphql "local" .Values.aceImagesLocal) }}

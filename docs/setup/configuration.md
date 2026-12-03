@@ -73,7 +73,8 @@ The control-plane services (<code>auth</code>, <code>graphql</code>, <code>web</
 
 ## LLM Providers
 
-The wizard (`./scripts/setup.sh --deploy`) walks through three providers in order. Configure as many as you need:
+The wizard (`./scripts/setup.sh --deploy`) walks through Azure OpenAI, Gemini,
+OpenRouter, and Ollama. Configure the providers you need:
 
 ### a) Azure OpenAI
 
@@ -105,6 +106,13 @@ Optional. Powers the **flash-agent** only. Provides the `auto-free` alias for ze
 OPENROUTER_API_KEY=...
 ```
 
+### d) Ollama
+
+Optional local model for the **flash-agent**. When no hosted-provider key is set,
+the wizard offers Ollama by default and pulls a multi-GB model. The model alias
+is derived from `OLLAMA_MODEL` and offered at the flash-agent model prompt.
+Ollama does not enable certifier reports; the certifier still needs Azure OpenAI.
+
 ### Flash-agent model
 
 After configuring providers, the wizard shows all available aliases and sets:
@@ -113,11 +121,14 @@ After configuring providers, the wizard shows all available aliases and sets:
 FLASH_AGENT_MODEL=gpt-4o   # the LiteLLM alias the flash-agent will request
 ```
 
-You can change this at any time and `docker compose up -d --force-recreate graphql` to apply.
+You can change this in `.env` and run `./scripts/setup.sh --restart` to apply it
+to the Kubernetes deployment.
 
 <div class="callout callout-warning">
 <span class="callout-title">Certifier always needs Azure</span>
-The certifier calls Azure OpenAI directly, not via LiteLLM. Gemini/OpenRouter keys power the flash-agent but do not enable certification reports.
+The certifier calls Azure OpenAI directly, not via LiteLLM. Gemini,
+OpenRouter, and Ollama can power the flash-agent but do not enable
+certification reports.
 </div>
 
 ---
@@ -127,8 +138,10 @@ The certifier calls Azure OpenAI directly, not via LiteLLM. Gemini/OpenRouter ke
 `setup.sh` writes these into `.env`; `scripts/prepare-images.sh --deploy` acts on them (and can be re-run
 standalone). The defaults make a run reproducible from the checkout alone.
 
-Where images come from is decided by **one** setting, `IMAGE_REGISTRY` (see
-[registry-migration-plan.md](registry-migration-plan.md)):
+`IMAGE_REGISTRY` selects the registry for images that are pulled or published.
+The `*_IMAGE_SOURCE` settings separately choose whether each image group is
+built and loaded locally or pulled from that registry. See
+[registry-migration-plan.md](registry-migration-plan.md) for the registry layout:
 
 | Variable | Default | What it controls |
 |---|---|---|
@@ -164,7 +177,7 @@ The wizard prompts for all of these. If you run <code>docker compose up -d</code
 **Minimum for running experiments (flash-agent only, no certification):**
 
 ```dotenv
-# One of: Azure / Gemini / OpenRouter
+# One of: Azure / Gemini / OpenRouter; the wizard can also configure Ollama
 GEMINI_API_KEY=...          # OR OPENROUTER_API_KEY / Azure block below
 FLASH_AGENT_MODEL=gemini-2.5-flash
 ```

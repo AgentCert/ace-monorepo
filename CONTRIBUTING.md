@@ -39,13 +39,15 @@ Be respectful, assume good intent, and keep discussion focused on the work. Hara
 
 ## Repository Layout
 
-ACE is a **monorepo of git submodules** — each concern lives in its own repository so components can be versioned, built, and released independently. The monorepo itself pins each submodule to a specific commit SHA.
+ACE contains Git submodules for platform components and tracked directories for
+agents, scripts, deployment assets, and documentation. The monorepo pins each
+submodule to a specific commit SHA.
 
 | Module | Description |
 |--------|-------------|
 | [AgentCert](./AgentCert) | Core AgentCert platform (GraphQL control plane, auth, frontend) |
 | [certifier](./certifier) | Certification engine (Phase 0–3 pipeline + report rendering) |
-| [flash-agent](./flash-agent) | Flash agent implementation |
+| [agents](./agents) | Agent implementations, including flash-agent; tracked in this repository |
 | [agent-sidecar](./agent-sidecar) | Agent sidecar |
 | [agentcert-stack](./agentcert-stack) | Full stack deployment (LiteLLM setup, compose) |
 | [app-charts](./app-charts) | Application Helm charts |
@@ -55,8 +57,8 @@ ACE is a **monorepo of git submodules** — each concern lives in its own reposi
 
 **Where should my change go?**
 
-- A change scoped to a single component → open a PR **in that submodule's repository**.
-- A change to orchestration scripts, root config, docs, or the submodule pointers → open a PR **in this monorepo**.
+- A change inside a Git submodule → open a PR **in that submodule's repository**.
+- A change to `agents/`, orchestration scripts, root config, docs, or submodule pointers → open a PR **in this monorepo**.
 
 See [`.gitmodules`](./.gitmodules) for the upstream URL and tracked branch of each submodule.
 
@@ -64,7 +66,8 @@ See [`.gitmodules`](./.gitmodules) for the upstream URL and tracked branch of ea
 
 ## Getting Set Up
 
-The [README](./README.md) is the source of truth for environment setup. The short version:
+The [README](./README.md) and [setup guide](./docs/setup/README.md) cover the
+default Kubernetes setup. The short version:
 
 1. **Clone with submodules:**
    ```bash
@@ -72,23 +75,18 @@ The [README](./README.md) is the source of truth for environment setup. The shor
    # or, if already cloned:
    git submodule update --init --recursive
    ```
-2. **Configure env files** — copy and fill in the placeholders:
+2. **Run the setup wizard** — configure the LLM provider, build images, and
+   deploy the local kind stack:
    ```bash
-   cp .env.example .env
-   cp build-paths.env.example build-paths.env
-   ```
-   Replace every `CHANGE_ME` / `REPLACE_ME`. **`.env` is gitignored — never commit secrets.**
-3. **Bring up local services** (MongoDB + Langfuse + LiteLLM + Certifier) with the recommended one-command path:
-   ```bash
-   ./scripts/start-local-services.sh --deploy
-   ```
-4. **Start AgentCert** once `kubectl` access is configured:
-   ```bash
-   bash scripts/azure_build/start-agentcert-v2.sh --deploy \
-     --env-file $(pwd)/.env --paths-file $(pwd)/build-paths.env
+   ./scripts/setup.sh --deploy
    ```
 
-For the full walkthrough — prerequisites, MongoDB/Langfuse/LiteLLM, Kubernetes access, and the build pipeline — see [Local development](./docs/setup/local-dev.md) and [script modes](./docs/setup/script-modes.md).
+The wizard creates `.env` from `.env.example`. **`.env` is gitignored — never
+commit secrets.** For host-process development with `build-paths.env`, use the
+[local development guide](./docs/setup/local-dev.md) instead.
+
+For prerequisites, Kubernetes access, and build modes, see the
+[setup guide](./docs/setup/README.md) and [script modes](./docs/setup/script-modes.md).
 
 **Always verify your change locally** before opening a PR. Run the affected service (or the full stack) and confirm the behaviour you intend. For certifier changes, the dev tools (`scripts/run_certification.py`, `scripts/dump_langfuse_trace.py`) let you exercise the pipeline without the FastAPI service.
 
@@ -98,10 +96,10 @@ For the full walkthrough — prerequisites, MongoDB/Langfuse/LiteLLM, Kubernetes
 
 Submodules are the most common source of confusion in this repo. A few rules:
 
-- **Code changes happen in the submodule.** Commit and push your change to the submodule's own repository (and open a PR there) first.
-- **The monorepo only pins SHAs.** After your submodule change is merged, advance the pointer here:
+- **Submodule code changes happen in the submodule.** Commit and push your change to the submodule's own repository (and open a PR there) first.
+- **The monorepo pins submodule SHAs.** After your submodule change is merged, advance its pointer here:
   ```bash
-  git submodule update --remote --merge   # fast-forward to the tracked branch head
+  git submodule update --remote --merge <submodule>   # update that component
   git add <submodule>                      # stage the new pointer
   git commit -m "chore: bump <submodule> pointer"
   ```

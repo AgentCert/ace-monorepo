@@ -2863,6 +2863,20 @@ k8s_env_patch() {
     # MinIO (Langfuse S3 storage)
     set_env MINIO_ROOT_USER     "minio"
     set_env MINIO_ROOT_PASSWORD "miniosecret"
+    # ACE run logs use a separate bucket and a dedicated MinIO identity.
+    # Preserve the generated secret on every restart so old log objects stay readable.
+    local run_logs_secret
+    run_logs_secret="$(cur ACE_RUN_LOGS_S3_SECRET_KEY)"
+    if [[ -z "${run_logs_secret}" ]]; then
+        run_logs_secret="$("${SETUP_PYTHON}" -c 'import secrets; print(secrets.token_urlsafe(32))')"
+    fi
+    [[ -n "$(cur ACE_RUN_LOGS_S3_ENDPOINT)" ]] || set_env ACE_RUN_LOGS_S3_ENDPOINT "minio:9000"
+    [[ -n "$(cur ACE_RUN_LOGS_S3_BUCKET)" ]] || set_env ACE_RUN_LOGS_S3_BUCKET "ace-run-logs"
+    [[ -n "$(cur ACE_RUN_LOGS_S3_ACCESS_KEY)" ]] || set_env ACE_RUN_LOGS_S3_ACCESS_KEY "ace-run-logs"
+    set_env ACE_RUN_LOGS_S3_SECRET_KEY "${run_logs_secret}"
+    [[ -n "$(cur ACE_RUN_LOGS_S3_USE_SSL)" ]] || set_env ACE_RUN_LOGS_S3_USE_SSL "false"
+    [[ -n "$(cur ACE_RUN_LOGS_RETENTION_DAYS)" ]] || set_env ACE_RUN_LOGS_RETENTION_DAYS "7"
+    [[ -n "$(cur ACE_RUN_LOGS_MAX_BUCKET_BYTES)" ]] || set_env ACE_RUN_LOGS_MAX_BUCKET_BYTES "2147483648"
     set_env LANGFUSE_S3_EVENT_UPLOAD_BUCKET             "langfuse"
     set_env LANGFUSE_S3_EVENT_UPLOAD_REGION             "auto"
     set_env LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID      "minio"

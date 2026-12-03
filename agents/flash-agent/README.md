@@ -22,6 +22,13 @@ methodology, cited directly in the source.
 
 </div>
 
+> **ACE monorepo:** The commands below run or build the agent source directly.
+> For the local LitmusChaos benchmark, use
+> [`python scripts/ace-bench.py flash-agent`](../README.md#running-a-local-benchmark)
+> from the repository root after completing the
+> [benchmark prerequisites](../PREREQUISITES.md). For platform deployment,
+> follow [agent onboarding](../../docs/onboarding/02-onboard-an-agent.md).
+
 ---
 
 ## Table of Contents
@@ -447,12 +454,12 @@ pip install -r requirements.txt
 
 # 2) Config
 cat > .env <<'EOF'
-OPENAI_BASE_URL=http://localhost:4000/v1
+OPENAI_BASE_URL=http://127.0.0.1:14000/v1
 OPENAI_API_KEY=sk-agentcert-dev
-MODEL_ALIAS=gpt-4o
-MCP_URLS=http://localhost:8081/sse,http://localhost:8082/sse
-AGENT_SCOPE_NAMESPACE=sock-shop
-SCAN_QUERY=Analyse the sock-shop namespace and report any failing pods.
+MODEL_ALIAS=qwen2.5-7b-instruct
+MCP_URLS=http://localhost:31086/mcp,http://localhost:31085/mcp
+AGENT_SCOPE_NAMESPACE=otel-demo
+SCAN_QUERY=Analyse the otel-demo namespace and report any failing pods.
 LOG_LEVEL=DEBUG
 EOF
 
@@ -463,7 +470,7 @@ MAX_ITERATIONS=1 python main.py
 To exercise watch mode instead:
 
 ```bash
-WATCH_MODE=true WATCH_NAMESPACE=sock-shop WATCH_INTERVAL=5 python main.py
+WATCH_MODE=true WATCH_NAMESPACE=otel-demo WATCH_INTERVAL=5 python main.py
 ```
 
 ---

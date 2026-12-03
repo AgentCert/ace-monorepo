@@ -53,9 +53,9 @@
 
 - **Purpose.** Produce reproducible certification reports that quantify how an agent behaves under faults, with evidence (traces, metrics, ground truth) preserved at every phase.
 - **Architecture.** A GraphQL control plane (AgentCert) drives chaos experiments on Kubernetes; the certifier consumes the resulting Langfuse traces and emits a multi-phase certification artifact (JSON + PDF).
-- **Pipeline.** Phase 0 (trace ingest) → Phase 1 (fault bucketing) → Phase 2 (statistical aggregation) → Phase 3 (certificate build).
-- **Local stack.** MongoDB for persistence, Langfuse for OTEL trace storage, LiteLLM as the unified LLM gateway in front of Azure OpenAI.
-- **Layout.** Each concern lives in its own submodule (see [Submodules](#submodules)) so components can be versioned, built, and released independently.
+- **Pipeline.** Phase 0 (trace acquisition and fault bucketing) → Phase 1 (metrics extraction) → Phase 2 (statistical aggregation) → Phase 3 (certificate build).
+- **Local stack.** MongoDB for persistence, Langfuse for traces, and LiteLLM for the configured LLM provider. The certifier currently requires Azure OpenAI credentials to produce reports.
+- **Layout.** The platform components are Git submodules (see [Submodules](#submodules)); agent implementations and deployment tooling live in this repository.
 
 ---
 
@@ -69,7 +69,7 @@
 
 ## Documentation
 
-All project documentation lives in **[`docs/`](./docs)**:
+Start with the maintained guides in **[`docs/`](./docs)**. The files in [`docs_2/`](./docs_2/) are development history and handoff notes; use the setup guides below for current commands.
 
 | Area | Where | What's inside |
 |---|---|---|
@@ -94,10 +94,9 @@ All project documentation lives in **[`docs/`](./docs)**:
 | [app-charts](./app-charts) | Application Helm charts (e.g. sock-shop) + the install-app image |
 | [agent-charts](./agent-charts) | Agent Helm charts + the install-agent image |
 | [certifier](./certifier) | Certification engine (FastAPI pipeline → JSON + PDF report) |
-| [flash-agent](./flash-agent) | Flash agent implementation (the agent under test) |
 | [agent-sidecar](./agent-sidecar) | Sidecar that proxies the agent's LLM/MCP traffic |
 | [agentcert-stack](./agentcert-stack) | Full-stack deployment assets (LiteLLM setup, etc.) |
-| [chaos-charts](./chaos-charts) | Chaos experiment & fault definitions (tracks `master`) |
+| [chaos-charts](./chaos-charts) | Chaos experiment & fault definitions |
 | [litmus-go](./litmus-go) | Litmus chaos experiment executors (Go) |
 
 ---
@@ -106,15 +105,17 @@ All project documentation lives in **[`docs/`](./docs)**:
 
 ### Agents in `agents/`
 
-`agents/` collects every agent implementation considered or exercised while certifying an
-open-weight model against ACE's chaos/compliance scenarios — one place to find "what
-agent, from where, running on what framework."
+[`agents/README.md`](./agents/README.md) is the entry point for agent implementations,
+their benchmark paths, and their setup requirements. `agents/` contains the agents
+under test; it is part of this repository, not a Git submodule.
 
 | Agent | Location | Framework | Role |
 |---|---|---|---|
 | **flash-agent** | [`agents/flash-agent/`](./agents/flash-agent) (inlined; the former standalone `flash-agent/` submodule at the repo root has been removed) | Custom ReAct loop (OpenAI-compatible SDK + MCP tools) | The primary agent under test for SRE fault scenarios. Discovers Kubernetes/Prometheus MCP tools at startup, reasons over multiple tool-calling iterations, and emits a structured JSON health analysis with remediation guidance. No native tracing of its own — relies on the LiteLLM gateway's Langfuse callback. |
 | **CISO Agent** | [`agents/ciso-agent/`](./agents/ciso-agent) (inlined from upstream `itbench-hub/ITBench-CISO-CAA-Agent`, with fixes) | **CrewAI + LangGraph** | ITBench's reference CISO agent. Generates and deploys compliance policies (Kyverno `ClusterPolicy`, OPA Rego) against injected CIS Benchmark violations, then reports the deployed resource. Exercised end-to-end against a real `Gen-CIS-b-K8s-Kyverno` scenario — see [`OPEN_WEIGHT_CERTIFICATION_HANDOFF.md`](./docs_2/OPEN_WEIGHT_CERTIFICATION_HANDOFF.md) §8 for the full trial and the two bugs found in its LLM integration. |
-| **SRE Agent ("Zero")** | [`agents/sre-agent/`](./agents/sre-agent) (inlined from upstream `itbench-hub/ITBench-CISO-SRE-FinOps-Agent`, unmodified) | Wrapper around OpenAI's **Codex CLI** | ITBench's other reference agent (despite the repo name, covers SRE/CISO/FinOps scenarios). Considered as a candidate for the SRE certification track but not the one actually exercised — flash-agent was used instead, and the CISO Agent above was used for the CISO track per explicit instruction to use "the CrewAI based agent." |
+| **SRE Agent ("Zero")** | [`agents/sre-agent/`](./agents/sre-agent) | Codex CLI wrapper | ITBench-Lite SRE/CISO/FinOps reference agent; see its README for the offline harness. |
+| **SRE Agent Comprehensive** | [`agents/sre-agent-comprehensive/`](./agents/sre-agent-comprehensive) | MCP-based agent | Live SRE investigation agent. |
+| **SRE Agent CrewAI** | [`agents/sre-agent-crewai/`](./agents/sre-agent-crewai) | CrewAI | Live SRE agent built around CrewAI. |
 
 ### Using CrewAI with a single agent
 
@@ -203,12 +204,15 @@ cd ace-monorepo
 > `All images built successfully!` followed by `Next: ./scripts/setup.sh --deploy`.
 > That is a successful build, not an install.
 
-The wizard asks for your LLM credentials; press **Enter** at every other prompt. The defaults
+The wizard asks for an LLM provider. If you leave all hosted-provider keys empty,
+it offers to install Ollama and pull a multi-GB local model; review that prompt if
+you do not want a local model. The defaults otherwise
 build every first-party image and the immutable hub bundle (app/agent/fault catalogs + charts)
 from this checkout, deploy with Helm into a per-user kind cluster, register and connect the
 `ace-local` chaos infrastructure, and seed the demo experiments — ready to run an experiment
 with no further manual steps. Setup stops with an explicit error rather than deploying a stack
-that would fail later (missing image, unbuildable hub bundle).
+that would fail later (missing image, unbuildable hub bundle). Certification reports
+require Azure OpenAI credentials even if the agent uses Ollama, Gemini, or OpenRouter.
 
 > ### 📚 Detailed setup guides — [`docs/setup/`](./docs/setup/)
 > - **[Setup overview & prerequisites](./docs/setup/README.md)**
@@ -226,15 +230,18 @@ that would fail later (missing image, unbuildable hub bundle).
 | kind | v0.20+ | [kind releases](https://github.com/kubernetes-sigs/kind/releases) |
 | kubectl | v1.27+ | `sudo snap install kubectl --classic` or [kubectl install](https://kubernetes.io/docs/tasks/tools/) |
 | helm | v3.12+ | [helm install](https://helm.sh/docs/intro/install/) |
-| git, python3 | any / 3.8+ | `sudo apt-get install git python3` |
+| git | any | `sudo apt-get install git` |
+| python3 | system Python | Used by setup helpers; install with your OS package manager |
 
-`./scripts/setup.sh --deploy` checks all of them first (`scripts/check-prerequisites.sh`).
+`scripts/check-prerequisites.sh` treats Docker, Docker Compose v2, and git as hard
+requirements. It reports kind, kubectl, and helm for Kubernetes deployment, and
+Python 3.12 for certifier development on the host.
 
 ### 2. Run the setup wizard
 
 ```bash
 ./scripts/setup.sh --deploy              # first time (interactive)
-./scripts/setup.sh --restart    # later: re-apply saved answers, no prompts
+./scripts/setup.sh --restart    # later: re-apply saved answers
 ```
 
 It creates `.env` from `.env.example`, picks collision-free host ports and a per-user
@@ -294,7 +301,9 @@ bash scripts/azure_build/start-agentcert-v2.sh --deploy \
 
 The full FastAPI certifier — Phase 0 (fault bucketing) → Phase 1 (metrics extraction) → Phase 2 (aggregation) → Phase 3 (12-section certification report) → HTML + PDF rendering via playwright — runs as the `certifier` deployment in the `ace` namespace and is **deployed automatically by `scripts/setup.sh`** at `http://localhost:18000/docs`. It shares the monorepo's MongoDB rather than shipping its own.
 
-The certifier image is published at **[`docker.io/agentcert/certifier:latest`](https://hub.docker.com/r/agentcert/certifier)** and pulled automatically by Kubernetes (`imagePullPolicy: IfNotPresent`).
+The default kind setup builds the certifier image from this checkout and loads it
+into the cluster. Registry deployments can use the published
+[`docker.io/agentcert/certifier:latest`](https://hub.docker.com/r/agentcert/certifier) image.
 
 To restart or check the certifier in Kubernetes:
 

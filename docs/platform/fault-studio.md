@@ -15,9 +15,9 @@ under *this* injection schedule."
 
 Schema and service live in:
 
-- Schema: [`fault_studio.graphqls`](../chaoscenter/graphql/definitions/shared/fault_studio.graphqls) (447 lines)
-- Resolver: [`graph/fault_studio.resolvers.go`](../chaoscenter/graphql/server/graph/fault_studio.resolvers.go)
-- Service: [`pkg/fault_studio/service.go`](../chaoscenter/graphql/server/pkg/fault_studio/service.go)
+- Schema: [`fault_studio.graphqls`](../../AgentCert/chaoscenter/graphql/definitions/shared/fault_studio.graphqls) (447 lines)
+- Resolver: [`graph/fault_studio.resolvers.go`](../../AgentCert/chaoscenter/graphql/server/graph/fault_studio.resolvers.go)
+- Service: [`pkg/fault_studio/service.go`](../../AgentCert/chaoscenter/graphql/server/pkg/fault_studio/service.go)
 
 ---
 
@@ -25,7 +25,7 @@ Schema and service live in:
 
 ### Injection types
 
-From [`fault_studio.graphqls`](../chaoscenter/graphql/definitions/shared/fault_studio.graphqls):
+From [`fault_studio.graphqls`](../../AgentCert/chaoscenter/graphql/definitions/shared/fault_studio.graphqls):
 
 ```graphql
 enum InjectionType {
@@ -72,7 +72,7 @@ without restructuring the studio.
 
 ## Default ChaosHub binding
 
-From [`service.go`](../chaoscenter/graphql/server/pkg/fault_studio/service.go):
+From [`service.go`](../../AgentCert/chaoscenter/graphql/server/pkg/fault_studio/service.go):
 
 ```go
 const DefaultHubID   = "6f39cea9-6264-4951-83a8-29976b614289"

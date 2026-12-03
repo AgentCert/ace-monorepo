@@ -49,8 +49,9 @@ kubectl version --client
 helm version --short  # v3.12+
 ```
 
-`./scripts/setup.sh --deploy` re-checks all of these (via `scripts/check-prerequisites.sh`) and prints
-the exact fix for anything missing.
+`./scripts/setup.sh --deploy` runs `scripts/check-prerequisites.sh`. It requires
+Docker, Compose v2, and git; it reports missing Kubernetes tools and Python 3.12
+(needed only for host-side certifier development). Setup helpers also use Python 3.
 
 ---
 
@@ -150,7 +151,7 @@ Things that mean it did **not** fully succeed:
 |---|---|---|
 | `! Chaos infrastructure is NOT connected` inside the banner | Stack is up, experiments cannot run | Fix the warnings above it, then `./scripts/setup.sh --restart` |
 | `! Selected image builds failed: <labels>` | Setup aborted before deploying | Read `.tmp/build-logs/<n>.log`, fix, re-run |
-| `Skipped — run './scripts/setup.sh --restart' and choose k or h to deploy with these settings.` | You answered `n` at the deploy prompt | Re-run with `--restart` and pick `h` |
+| `Skipped — run './scripts/setup.sh --restart' and choose k or h to deploy with these settings.` | You answered `n` at the deploy prompt | Re-run with `--restart`; choose `h` if prompted |
 | `All images built successfully!` and nothing else | You forgot `--deploy` | `./scripts/setup.sh --deploy` |
 
 Re-running `./scripts/setup.sh --deploy` (or `--restart` to reuse the saved answers) is idempotent.
@@ -288,6 +289,6 @@ is <strong>not</strong> backed by an external volume — deleting the container 
 </div>
 
 - **Ports** — every host port is chosen by `setup.sh` (free-port walk) and saved in `.env` as `KIND_HOSTPORT_*`; the table above shows the defaults. See [configuration.md]({{ "/setup/configuration.html" | relative_url }}) to change them.
-- **Idempotent setup** — re-running `./scripts/setup.sh --deploy` is safe: it detects existing port mappings, skips cluster recreation, updates the `ace-env` Secret, re-applies all manifests and reuses the registered chaos infrastructure.
+- **Idempotent setup** — `./scripts/setup.sh --restart` reuses saved answers, detects existing port mappings, skips cluster recreation, updates the `ace-env` Secret, re-applies the deployment, and reuses the registered chaos infrastructure.
 - **UFW** — if your host firewall is active, in-cluster pods need ports open from the kind subnet. See [running-an-experiment.md]({{ "/setup/running-an-experiment.html" | relative_url }}#networking-checklist-pods--host).
 - **Submodule pointer issues** — if `agent-charts/` or `app-charts/` is empty, run `git submodule update --init --recursive` from the repo root.

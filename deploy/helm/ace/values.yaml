@@ -56,6 +56,11 @@ certHostExport:
 # KEY: "value" from .env under this key, then passes -f values-env.yaml.
 env: {}
 
+runLogs:
+  # Provision the dedicated ACE bucket and restricted user in the bundled MinIO.
+  # Disable when ACE_RUN_LOGS_S3_ENDPOINT points at externally managed S3.
+  provisionMinio: true
+
 # ── Images ────────────────────────────────────────────────────────────────────
 images:
   graphql:        agentcert/agentcert-graphql:latest

@@ -2,6 +2,9 @@
 
 Toolkit for running **LLM-as-a-Judge** evaluations on ITBench root-cause analysis (RCA) agent outputs. The CLI loads ground-truth scenarios, reads agent trial outputs, repairs malformed JSON when possible, scores multiple metrics with a judge model, and aggregates macro statistics.
 
+The commands below assume the working directory is
+`agents/sre-agent/ITBench-Evaluations/` in an ACE monorepo checkout.
+
 ---
 
 ## Repository layout

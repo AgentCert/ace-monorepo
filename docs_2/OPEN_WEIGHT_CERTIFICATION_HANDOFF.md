@@ -10716,3 +10716,17 @@ Experiment `crewai-v2-gpt4o-scaledzero` (1aae45e4…, 26 Nov 19:34–20:15 UTC, 
 **Verification:** last 6 workflows Succeeded; latest certification COMPLETED with HTML+PDF; HolmesGPT traces carry the same 7 platform Langfuse scores as other agents (`scoreExperimentRun` in graphql, agent-independent).
 
 **Benchmark report:** `reports/agent-benchmark/claude-opus-benchmark-v2.*` rebuilt from `claude-opus-benchmark-v2-runs.csv`; fix results only for HolmesGPT and SRE Comprehensive, detection only for Flash Agent and CrewAI. Reports stay out of git.
+
+### §145 — Agent domain tag selects the certificate's quantitative metrics; `flash` tag removed so all agents get all metrics (2026-12-02, uncommitted, branch `cert/dynamic-updates` in certifier / agent-charts / agent-sidecar)
+
+**Goal.** Certify an agent only on quantitative metrics that suit its kind, with onboarding limited to a chart tag plus one YAML entry, and one gate shared by extraction → aggregation → certificate. Reference: `docs_2/Domain-based-metrics/README.md`.
+
+**Mechanism.** Chart `agent.domainTag` → ConfigMap `DOMAIN_TAG` → `agent-sidecar/proxy.py` adds `domain_tag` to every LLM call's metadata → Langfuse trace → certifier `utils/domain_metrics.py` (`require_domain_tag`, `DomainMetrics.allows`) reads it and looks it up in `certifier/configs/domain_metrics.yml`. No tag, or a tag not in the YAML, means tag `default`: qualitative / RAI / Privacy only. Selectable metrics: `Detection_Rate`, `Mitigation_Rate`, `Action_Correctness`. Per-run docs carry `metric_domain`, `selected_metrics`, `enabled_metrics`; `None` downstream = not applicable. The certifier stays coupled to Langfuse traces only. Calculation logic is unchanged; only gating was added.
+
+**This session's last step.** `flash` removed from `domain_metrics.yml` (it was a gate test fixture: Action_Correctness only). `flash-agent` chart now sets `domainTag: "sre"` because an unknown tag would fall back to `default` and certify it on *fewer* metrics. Tests: `certifier/conftest.py` gives every test the shipped registry plus a test-only `flash` tag in a temp file; `test_shipped_tags` asserts the shipped file has exactly `default` and `sre`.
+
+**Files.** certifier: `configs/domain_metrics.yml`, `utils/domain_metrics.py`, `cert_builder/scripts/gate.py`, extractor / aggregator / cert_builder / `main/services/pipeline_service.py`, tests, `conftest.py`. agent-charts: `charts/{flash-agent,sre-agent,sre-agent-crewai,sre-agent-comprehensive}/{values.yaml,templates/configmap.yaml}`. agent-sidecar: `proxy.py`. AgentCert: no change.
+
+**Verification.** Certifier suite: only pre-existing failures remain (see summary in the session; `test_html_renderer::test_renders_real_html_file` also fails on the untouched baseline). `helm template` shows `DOMAIN_TAG: "sre"` for flash-agent. A/B against the original code gave identical extraction and aggregates for SRE; the 0.0 rates seen earlier came from Azure OpenAI 401s, not from this work.
+
+**Open.** Not yet tested with `setup.sh --restart` (agents must be redeployed to carry `DOMAIN_TAG`). Statistical hypothesis framework (H01–H09, ≥30 runs) was analyzed but not changed: it is not domain-aware, and it would show "skipped/inconclusive" blocks for detection/mitigation if a tag without them reaches 30 runs.

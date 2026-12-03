@@ -41,6 +41,13 @@ spec:
           volumeMounts:
             - name: repo
               mountPath: /repo
+        - name: provision-run-log-storage
+          image: agentcert/agentcert-graphql:latest
+          imagePullPolicy: IfNotPresent
+          command: [/litmus/runlog-bootstrap]
+          envFrom:
+            - secretRef:
+                name: ace-env
       containers:
         - name: graphql
           image: agentcert/agentcert-graphql:latest

@@ -6,16 +6,20 @@ nav_order: 1
 
 # Quick start: inside or open / local environment
 
-One setting in `.env` decides where every container image comes from:
+`IMAGE_REGISTRY` selects the registry used for pulled and published images.
+The default kind setup builds first-party images locally and loads them into
+the cluster; see [image sources](configuration.md#image-sources--reproducibility)
+for that separate choice.
 
 | You are… | `IMAGE_REGISTRY` | Images come from |
 |---|---|---|
 | **Open / local environment** (open source) | *(empty)* | Docker Hub: ACE's own images, plus frozen copies of third-party images under `agentcert/`. No login. |
 | **Enterprise environment** | `infyartifactory.jfrog.io/docker-local` | Enterprise image repository. Needs your enterprise registry username and an access token. |
 
-Nothing else changes between the two.
+For a private registry, setup also needs registry credentials and possibly a
+corporate CA certificate.
 
-**You need:** Docker, git, kind, kubectl, helm and python3. `setup.sh --deploy` checks them first and tells you how to install anything missing. You also need an Azure OpenAI key for the agent's LLM calls.
+**For a kind deployment:** Docker with Compose v2, git, kind, kubectl, helm, and Python 3. The prerequisite checker reports missing Kubernetes tools; Docker, Compose v2, and git are its hard checks. The agent can use Azure OpenAI, Gemini, OpenRouter, or a local Ollama model. The certifier requires Azure OpenAI credentials to produce reports.
 
 > Always pass `--deploy`. `./scripts/setup.sh` on its own only builds images and exits — it never writes `.env` or touches a cluster. (It still *reads* `.env` for `IMAGE_REGISTRY`, and logs in there so base images resolve.)
 
@@ -29,7 +33,7 @@ cd ace-monorepo
 ./scripts/setup.sh --deploy
 ```
 
-At the **Image registry** question, press **Enter** to leave it empty. Answer the Azure OpenAI questions. That's it.
+At the **Image registry** question, press **Enter** to leave it empty. Choose an LLM provider when prompted. If you skip all hosted-provider keys, setup offers to install Ollama and pull a multi-GB model.
 
 ---
 

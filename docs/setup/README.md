@@ -5,7 +5,7 @@ has_children: true
 nav_fold: true
 ---
 
-# You're minutes away from your first certification report.
+# Set up ACE
 
 One command starts the entire platform: a Kubernetes cluster, MongoDB, the AgentCert
 control plane (auth + GraphQL + UI), LiteLLM, Langfuse, and the Certifier.
@@ -14,9 +14,9 @@ control plane (auth + GraphQL + UI), LiteLLM, Langfuse, and the Certifier.
 
 ## Quick Start
 
-> **Enterprise environment or open / local setup?** See [quickstart-registry.md](quickstart-registry.md): one `.env` setting, `IMAGE_REGISTRY`, switches every image between the enterprise registry and Docker Hub.
+> **Enterprise environment or open / local setup?** See [quickstart-registry.md](quickstart-registry.md): `IMAGE_REGISTRY` selects the registry for images that are pulled or published.
 
-**Prerequisites: Docker 28+ (with Compose v2), git, kind, kubectl, helm, python3.** `./scripts/setup.sh --deploy` checks them all first and prints the exact install command for anything missing.
+**For a kind deployment:** Docker with Compose v2, git, kind, kubectl, helm, and Python 3. Docker, Compose v2, and git are the hard checks in `scripts/check-prerequisites.sh`; the Kubernetes tools are needed for this route, and setup helpers use Python 3.
 
 <div class="callout callout-warning">
 <span class="callout-title">⚠ <code>--deploy</code> is required — plain <code>./scripts/setup.sh</code> only builds images</span>
@@ -44,7 +44,7 @@ cd ace-monorepo</code></pre>
     <div class="qs-body">
       <strong>Run the setup wizard — configures .env, builds images, creates the kind cluster, deploys, connects chaos infrastructure</strong>
       <pre><code>./scripts/setup.sh --deploy</code></pre>
-      <p>Enter your LLM credentials when asked and press <strong>Enter</strong> at every other prompt. The defaults are the stable, reproducible configuration:</p>
+      <p>Choose an LLM provider when asked. If you leave all hosted-provider keys empty, the wizard offers Ollama and a multi-GB local model download. Review that choice before accepting the defaults. Azure OpenAI credentials are required to produce certification reports.</p>
       <ul>
         <li><strong>Build ALL locally</strong> — Enter at <code>Choice [p/l/A/n]</code> selects <em>build ALL locally</em>: every first-party image (control plane, installers, agents, sidecar, ITBench runner) and the immutable <em>hub bundle</em> (app/agent/fault catalogs + charts) is built from <em>this checkout</em> and side-loaded into kind, so what runs is exactly what you cloned. Nothing is cloned from GitHub at runtime.</li>
         <li><strong>Helm</strong> deploy — Enter at <code>Choice [k/H/n]</code> selects <code>h</code> (Helm); <code>k</code> = plain <code>kubectl apply</code> of the same stack, <code>n</code> = skip deploying.</li>
@@ -81,7 +81,8 @@ Open the AgentCert UI URL setup prints at the end (default **[http://localhost:2
 <span class="callout-title">First run</span>
 Building every image locally and creating the kind cluster can take tens of minutes the
 first time (Docker layer caches make later runs much faster). Re-apply an existing configuration
-without prompts with <code>./scripts/setup.sh --restart</code>.<br>
+without re-entering configuration with <code>./scripts/setup.sh --restart</code>.
+An interactive restart may still ask which deployment method to use.<br>
 <strong>Stuck?</strong> Join <a href="https://join.slack.com/t/agentcertific-evj3152/shared_invite/zt-4066ekqer-uIT~K_URfwiC15KlwT5Pjw">Slack ↗</a> — the fastest way to get unblocked.
 </div>
 
@@ -99,13 +100,16 @@ without prompts with <code>./scripts/setup.sh --restart</code>.<br>
 | helm | v3.12+ | `helm version --short` | [helm.sh ↗](https://helm.sh/docs/intro/install/) — used by the default (Helm) deploy |
 | python3 | 3.8+ | `python3 --version` | `sudo apt-get install python3` — setup's own helpers (stdlib only). Python **3.12** is needed only to run the certifier as a host process (local dev); `check-prerequisites.sh` can install it with `uv` when `ACE_PREREQ_BOOTSTRAP_PYTHON=1`. |
 
-Only **Docker, `docker compose` v2 and git** are hard requirements — missing any of
+Only **Docker, `docker compose` v2 and git** are hard checks in the prerequisite script — missing any of
 them stops the run with `✗ docker, docker compose, and git are required for any setup
 path.` kind, kubectl, helm, Node and Go are reported as warnings with the install
-command, and a Docker version below 28 only warns (`Continuing anyway.`). A clean
+command, and a Docker version below 28 only warns (`Continuing anyway.`). Python 3
+is used by setup helpers, though the checker only reports Python 3.12 for host-side
+certifier development. A clean
 check ends with `✓ All required prerequisites satisfied.`
 
-**LLM credentials** — you need at least one of:
+**LLM provider for the agent** — choose one of the hosted providers below or the
+Ollama option offered by the wizard when no hosted key is configured:
 
 <div class="route-grid" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: .6rem; margin-bottom: .8rem;">
   <div class="route-card">
@@ -355,7 +359,7 @@ MongoDB dump and the ownership marker are handled for you.
 
 <div class="callout callout-warning">
 <span class="callout-title">⚠ Applying .env changes</span>
-After editing <code>.env</code>, re-run <code>./scripts/setup.sh --restart</code> (no prompts) or <code>./scripts/setup.sh --deploy</code> and pick <code>h</code>/<code>k</code> at the <code>Choice [k/H/n]</code> prompt. It recreates the <code>ace-env</code> Secret and rolls out affected deployments.
+After editing <code>.env</code>, re-run <code>./scripts/setup.sh --restart</code> to reuse saved configuration, or <code>./scripts/setup.sh --deploy</code> to change it. On an interactive run, choose <code>h</code> or <code>k</code> if the deployment-method prompt appears. Setup recreates the <code>ace-env</code> Secret and rolls out affected deployments.
 </div>
 
 ---
@@ -367,7 +371,7 @@ After editing <code>.env</code>, re-run <code>./scripts/setup.sh --restart</code
 | Pods stuck in `Pending` | `kubectl describe pod -n ace <pod>` — usually a PVC or image pull issue |
 | UI at :2001 shows blank | GraphQL not ready — `kubectl logs -n ace deploy/graphql` |
 | Langfuse key errors | Delete and recreate the langfuse-web pod: `kubectl rollout restart -n ace deploy/langfuse-web` |
-| LiteLLM 401 errors | Check `AZURE_OPENAI_API_KEY` in `.env`, re-run `./scripts/setup.sh --deploy` |
+| LiteLLM 401 errors | Check the configured provider key (for Azure: `AZURE_OPENAI_KEY`) in `.env`, then run `./scripts/setup.sh --restart` |
 | `kind` cluster missing port mappings | Run `./scripts/setup.sh --deploy` — it detects missing port bindings and offers to recreate the cluster |
 
 Still stuck? **[Join Slack ↗](https://join.slack.com/t/agentcertific-evj3152/shared_invite/zt-4066ekqer-uIT~K_URfwiC15KlwT5Pjw)** or [open a GitHub issue ↗](https://github.com/AgentCert/ace-monorepo/issues).

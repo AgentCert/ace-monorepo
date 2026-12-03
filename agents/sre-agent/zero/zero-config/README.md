@@ -2,6 +2,9 @@
 
 This directory contains bundled configuration files for Zero.
 
+The examples below assume the working directory is `agents/sre-agent/` in an
+ACE monorepo checkout.
+
 When you run Zero, these files are **copied to your workspace**:
 
 - `config.toml` → `workspace/config.toml`

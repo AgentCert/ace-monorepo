@@ -96,8 +96,8 @@ kubectl logs -n ace deploy/graphql --previous
 
 ## Applying `.env` Changes
 
-After editing `.env`, re-apply it. `--restart` reuses every saved answer and asks
-nothing:
+After editing `.env`, re-apply it. `--restart` reuses saved configuration; an
+interactive run may still ask for the deployment method:
 
 ```bash
 ./scripts/setup.sh --restart

@@ -10,15 +10,16 @@ The prompts are organized in a modular way to avoid duplication:
 
 - **`sre_react_online_base.md`** - Shared investigation workflow, task definition, output format, and best practices
 - **`data_sources/`** - Directory containing data source-specific documentation
-  - **`clickhouse.md`** - ClickHouse-specific data schema and query patterns
+  - **`prometheus.md`** - Prometheus metrics and query patterns
+  - **`clickhouse.md`** - Optional ClickHouse data schema and query patterns
   - **`instana.md`** - Instana APM-specific capabilities and query patterns
   - **`kubernetes.md`** - Kubernetes MCP operations and investigation patterns
 
 ### Prompt Variants
 
-- **`sre_react_online.md`** - Uses ClickHouse + Kubernetes MCPs
-  - MCP servers: `offline_incident_analysis`, `clickhouse`, `kubernetes`
-  - Includes: `data_sources/clickhouse.md` + `data_sources/kubernetes.md` + `sre_react_online_base.md`
+- **`sre_react_online.md`** - Uses Prometheus + Kubernetes MCPs
+  - MCP servers: `offline_incident_analysis`, `prometheus`, `kubernetes`
+  - Includes: `data_sources/prometheus.md` + `data_sources/kubernetes.md` + `sre_react_online_base.md`
 
 - **`sre_react_online_instana.md`** - Uses Instana + Kubernetes MCPs
   - MCP servers: `offline_incident_analysis`, `instana`, `kubernetes`
@@ -38,11 +39,11 @@ Prompt files use `{{include: path/to/file.md}}` to reference shared content:
 ---
 mcp_servers:
   - offline_incident_analysis
-  - clickhouse
+  - prometheus
   - kubernetes
 ---
 
-{{include: data_sources/clickhouse.md}}
+{{include: data_sources/prometheus.md}}
 {{include: data_sources/kubernetes.md}}
 {{include: sre_react_online_base.md}}
 ```

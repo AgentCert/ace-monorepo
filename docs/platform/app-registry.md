@@ -36,7 +36,7 @@ subscriber, not via in-process helm calls from the GraphQL server.)
 
 ## Data model
 
-From [`pkg/apps_registry/model.go`](../chaoscenter/graphql/server/pkg/apps_registry/model.go):
+From [`pkg/apps_registry/model.go`](../../AgentCert/chaoscenter/graphql/server/pkg/apps_registry/model.go):
 
 ```go
 type App struct {
@@ -126,7 +126,7 @@ This is documented as the **app-install side** of
 
 ## AppHub — chart sources
 
-[`pkg/apphub`](../chaoscenter/graphql/server/pkg/apphub/) is the chart-source
+[`pkg/apphub`](../../AgentCert/chaoscenter/graphql/server/pkg/apphub/) is the chart-source
 manager for apps, parallel to `agenthub`:
 
 | File | Purpose |

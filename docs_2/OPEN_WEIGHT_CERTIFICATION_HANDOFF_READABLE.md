@@ -3642,3 +3642,9 @@ An agent's Helm chart can now carry a `domainTag`. The tag travels with the agen
 Today all four SRE-style charts, including flash-agent, use the tag `sre`, so everyone is certified on everything. The earlier test-only `flash` tag was removed from the shipped file; the unit tests keep their own copy of it. Calculations did not change.
 
 **Still to do:** restart with `setup.sh --restart` and check a real run; commit and open the PR.
+
+## §170 — Getting CrewAI and the Claude models working, and why things kept disappearing (2026-12-03)
+
+CrewAI failed on Claude because it sometimes ended its conversation with its own message, which Claude refuses; it now adds a short user message first (ace-monorepo#15). After that, half of all Claude calls still failed with a "temperature is deprecated" error. LiteLLM had two copies of each Claude model: the proper one from the config file, which strips temperature, and a stray database copy added outside ACE, which didn't. LiteLLM alternated between them. The stray copies were deleted and every test call now works.
+
+HolmesGPT and the Claude models kept vanishing from the UI because their code lives in PRs that aren't merged yet, and rebuilding from `main` left them out. The model-picker code had never been pushed at all; it is now AgentCert#143. Until everything merges, run experiments from the local `local/all-prs` branch. CrewAI is back to diagnosis-only (`AGENT_MODE=observe`).

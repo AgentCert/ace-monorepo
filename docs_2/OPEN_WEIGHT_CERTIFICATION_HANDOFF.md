@@ -10730,3 +10730,16 @@ Experiment `crewai-v2-gpt4o-scaledzero` (1aae45e4…, 26 Nov 19:34–20:15 UTC, 
 **Verification.** Certifier suite: only pre-existing failures remain (see summary in the session; `test_html_renderer::test_renders_real_html_file` also fails on the untouched baseline). `helm template` shows `DOMAIN_TAG: "sre"` for flash-agent. A/B against the original code gave identical extraction and aggregates for SRE; the 0.0 rates seen earlier came from Azure OpenAI 401s, not from this work.
 
 **Open.** Not yet tested with `setup.sh --restart` (agents must be redeployed to carry `DOMAIN_TAG`). Statistical hypothesis framework (H01–H09, ≥30 runs) was analyzed but not changed: it is not domain-aware, and it would show "skipped/inconclusive" blocks for detection/mitigation if a tag without them reaches 30 runs.
+
+## 170. CrewAI on Claude, AGENT_MODE=observe, duplicate LiteLLM Claude deployments, local-only branches lost on rebuild (2026-12-03)
+
+| Problem | Root cause | Fix | Durable? |
+| :--- | :--- | :--- | :--- |
+| CrewAI on Claude Opus/Sonnet: every scan failed (`This model does not support assistant message prefill`) | CrewAI's ReAct executor can end the conversation with an assistant message; Claude on Bedrock rejects that | `_end_with_user_turn()` in `agents/sre-agent-crewai/src/sre_crewai/crew.py` | Yes, ace-monorepo#15 |
+| Half of all Claude calls failed (`temperature is deprecated for this model`), exactly 21 ok / 20 failed | LiteLLM served each Claude alias twice: the config entry (with `additional_drop_params: ["temperature"]`) and an orphan DB deployment without it, created directly in LiteLLM outside ACE (ACE's `modelConfig` collection was empty); LiteLLM load-balances same-name deployments | Deleted the 3 orphan DB deployments (`/model/delete`, ids 38a4dea7, b46c8c23, 05738300). 12/12 test calls with `temperature` now succeed | Live fix (LiteLLM DB). ACE's registry `Create` already refuses aliases LiteLLM serves; only direct LiteLLM edits can recreate this |
+| Claude models missing from Chaos Studio's agent-model picker | The picker feature (commit c42b249) lived only on an unpushed AgentCert branch; rebuilding graphql from AgentCert main dropped it | AgentCert/AgentCert#143 | Yes once merged |
+| HolmesGPT missing from the agent hub | Hub bundle is built from the local `agent-charts` checkout, which had returned to main without the HolmesGPT chart | Checked out `feat/holmesgpt-chart`, rebuilt `ace-hub-bundle:local` | Yes once agent-charts#27 merges |
+| graphql crash-looped after `setup.sh --restart` (`/litmus/runlog-bootstrap: no such file`) | Chart newer than the 5-day-old local graphql image | Rebuilt graphql (`build-and-push.sh --kind-load --only agentcert-graphql`) | Use `setup.sh --restart --local-build` when source moved on |
+| CrewAI ran as a fixer | Root `.env` had `AGENT_MODE=active`; ACE default is `observe` | User set `AGENT_MODE=observe`; graphql verified | Yes (`.env`) |
+
+**Until all PRs merge,** run experiments from the local branch `local/all-prs` with submodules on their PR branches (agent-charts `feat/holmesgpt-chart`, agentcert-stack `feat/bedrock-litellm-models`, certifier `fix/rate-limit-retry-collateral`, AgentCert `local/agent-models`); `setup.sh` from plain `main` drops HolmesGPT, the Claude models and the picker.

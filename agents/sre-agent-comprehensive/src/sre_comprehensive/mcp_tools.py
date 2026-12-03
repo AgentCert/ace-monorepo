@@ -426,6 +426,18 @@ def _merge_write(api_version: str, kind: str, name: str,
         raise RuntimeError(f"unexpected resources_get payload for {kind}/{name}")
     # A server-managed field that rejects create_or_update if stale.
     current.get("metadata", {}).pop("managedFields", None)
+    # Replacing a Service's spec.selector must overwrite the whole selector map
+    # rather than merging keys; otherwise an injected bogus selector key stays
+    # behind and Endpoints remain empty.
+    if kind == "Service" and isinstance((patch_obj.get("spec") or {}).get("selector"), dict):
+        current.setdefault("spec", {})["selector"] = {
+            k: v for k, v in patch_obj["spec"]["selector"].items() if v is not None
+        }
+        patch_copy = {k: v for k, v in patch_obj.items() if k != "spec"}
+        spec_rest = {k: v for k, v in patch_obj["spec"].items() if k != "selector"}
+        if spec_rest:
+            patch_copy["spec"] = spec_rest
+        patch_obj = patch_copy
     _deep_merge(current, patch_obj)
     return _call_mcp(K8S_URL, "resources_create_or_update", {"resource": json.dumps(current)})
 

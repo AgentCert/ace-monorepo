@@ -577,6 +577,19 @@ def run_investigation(
             break
         messages.append({"role": "user", "content": nudge})
 
+    # Preserve any applied remediations even if the loop exited early (e.g.
+    # rate-limit abort, deadline, or nudged_empty >= 3) before emitting JSON.
+    if remediated:
+        ents = best.setdefault("entities", [])
+        ent_names = {str(e.get("name", "")) for e in ents if isinstance(e, dict)}
+        for rname, rtool in sorted(remediated):
+            if rname not in ent_names:
+                ents.append({
+                    "name": rname,
+                    "contributing_factor": True,
+                    "reasoning": f"Agent applied {rtool} to this resource to remediate the fault.",
+                })
+
     try:
         from pathlib import Path
 

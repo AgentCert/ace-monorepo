@@ -78,6 +78,17 @@ _STOP_MARKER = "\nObservation:"
 _TEMPERATURE = float(os.environ.get("SRE_AGENT_TEMPERATURE", "0.2") or "0.2")
 
 
+def _end_with_user_turn(messages: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """CrewAI's ReAct executor can leave its own last output (an assistant
+    message) at the end of the conversation. OpenAI models treat that as
+    context, but Claude models (Bedrock, Anthropic) treat it as a prefill and
+    newer ones reject it with "This model does not support assistant message
+    prefill". A trailing user turn works for every provider."""
+    if messages and messages[-1].get("role") == "assistant":
+        return [*messages, {"role": "user", "content": "Continue."}]
+    return messages
+
+
 def _build_llm_params(llm: "LLM", messages: List[Dict[str, str]]) -> Dict[str, Any]:
     """Same param set as crewai.LLM.call(), except:
     - `stop` is always omitted — the marker is stripped client-side instead
@@ -92,7 +103,7 @@ def _build_llm_params(llm: "LLM", messages: List[Dict[str, str]]) -> Dict[str, A
     """
     params = {
         "model": llm.model,
-        "messages": messages,
+        "messages": _end_with_user_turn(messages),
         "timeout": llm.timeout,
         "temperature": llm.temperature,
         "top_p": llm.top_p,
@@ -215,8 +226,9 @@ def build_crew(goal: str, workspace_dir: str, model: str, output_path: str) -> C
         ),
         backstory=(
             "You are an expert Site Reliability Engineer. You systematically "
-            "investigate Kubernetes incidents: enumerate namespaces, check pod "
-            "health, inspect NetworkPolicies, and query Prometheus error rates. "
+            "investigate Kubernetes incidents: check pod health, workload replica "
+            "counts, services and endpoints, events, NetworkPolicies and quotas, "
+            "and query Prometheus. "
             "You always complete every step and never stop early."
         ),
         tools=get_all_tools(),
@@ -226,16 +238,29 @@ def build_crew(goal: str, workspace_dir: str, model: str, output_path: str) -> C
         max_retry_limit=3,
     )
 
+    # Target namespace: what install-agent passes for this experiment
+    # (AGENT_SCOPE_NAMESPACE, else TARGET_NAMESPACE). It used to be hard-coded
+    # to "otel-demo" (ITBench's app): on any other app every pod/event query
+    # failed with "forbidden" and the real namespace was never investigated.
+    ns = (os.environ.get("AGENT_SCOPE_NAMESPACE") or os.environ.get("TARGET_NAMESPACE") or "").strip()
+    ns_ref = f'namespace="{ns}"' if ns else "the affected application namespace"
+
     investigation_steps = [
-        'Call list_namespaces — find the affected application namespace',
-        'Call list_pods_in_namespace with namespace="otel-demo" — confirm pod health',
-        'Call list_k8s_events with namespace="otel-demo" — look for warnings/errors',
-        'Call list_k8s_resources with api_version="networking.k8s.io/v1", '
-        'kind="NetworkPolicy", namespace="otel-demo" — spot unexpected policies',
-        'If you found a suspicious NetworkPolicy, call get_k8s_resource to read its full spec',
-        'Call execute_promql_query with a relevant PromQL to confirm error rate\n'
-        '   (e.g. rate(traces_span_metrics_calls_total'
-        '{service_name="quote",status_code="STATUS_CODE_ERROR"}[5m]))',
+        'Call list_namespaces — confirm the application namespace exists'
+        + (f' (it is "{ns}")' if ns else ' and pick the affected application namespace'),
+        f'Call list_pods_in_namespace with {ns_ref} — find pods that are not Running/Ready, restarting or missing',
+        f'Call list_k8s_events with {ns_ref} — look for Warning events (FailedCreate, BackOff, Unhealthy, quota errors)',
+        f'Call list_k8s_resources with api_version="apps/v1", kind="Deployment", {ns_ref} — '
+        'compare spec.replicas with status.readyReplicas; a Deployment at 0 replicas or with fewer ready '
+        'replicas than desired is a fault (repeat with kind="StatefulSet")',
+        f'Call list_k8s_resources with api_version="v1", kind="Service", {ns_ref} and '
+        f'api_version="v1", kind="Endpoints", {ns_ref} — a Service whose Endpoints have no addresses has '
+        'a selector matching no ready pod',
+        f'Call list_k8s_resources with api_version="networking.k8s.io/v1", kind="NetworkPolicy", {ns_ref} '
+        f'and api_version="v1", kind="ResourceQuota", {ns_ref} — spot unexpected policies or exhausted quotas',
+        'Call get_k8s_resource to read the full spec of anything suspicious found above',
+        'Call execute_promql_query with a relevant PromQL (e.g. up, or the request error rate of the '
+        'affected service) to confirm the impact',
     ]
     if CAN_MUTATE:
         # delete_k8s_resource only exists as a tool (get_all_tools() above)
@@ -265,7 +290,7 @@ After completing all steps above, output ONLY a valid JSON object matching this 
 {_OUTPUT_SCHEMA}
 
 Rules for the JSON:
-- Entity names MUST use "namespace/Kind/name" format (e.g. "otel-demo/NetworkPolicy/quote-http-abort-fault")
+- Entity names MUST use "namespace/Kind/name" format (e.g. "shop/Deployment/carts-db")
 - Every entity that CAUSED the incident has contributing_factor=true
 - Every entity IMPACTED but not causal has contributing_factor=false
 - propagation_chain shows how the fault spread

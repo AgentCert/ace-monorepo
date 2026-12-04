@@ -128,9 +128,9 @@ class ListNamespacesTool(BaseTool):
 
 
 class _ListPodsInput(BaseModel):
-    namespace: str = Field(description="Kubernetes namespace, e.g. 'otel-demo'")
+    namespace: str = Field(description="Kubernetes namespace of the application")
     label_selector: Optional[str] = Field(
-        default=None, description="Optional label selector, e.g. 'app=quote'"
+        default=None, description="Optional label selector, e.g. 'app=carts'"
     )
 
 

@@ -4,6 +4,7 @@ vendor/
 __pycache__/
 *.pyc
 .venv/
+.venv-bench/
 .venv-setup-auto/
 .claude-diag-test.txt
 venv/

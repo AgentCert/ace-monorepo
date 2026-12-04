@@ -378,6 +378,30 @@ k3s_import() {
     return 1
 }
 
+# Side-loaded images run with pullPolicy Never, so once deleted they are gone
+# until the next prepare-images run. KinD disables the kubelet's routine image
+# GC, but the eviction manager still deletes every unused image whenever disk
+# pressure fires (eviction-hard imagefs.available<5Gi in kind-agentcert.yaml).
+# Seen on a shared host whose volume hovers near that floor: the next fault
+# pod sat in ErrImageNeverPull, its run held the app-namespace mutex, and every
+# new run queued behind it. The kubelet never deletes a pinned image.
+pin_on_kind_nodes() {
+    local img="$1" ref first node
+    ref="${img#docker.io/}"
+    first="${ref%%/*}"
+    if [[ "${ref}" != */* ]]; then
+        ref="docker.io/library/${ref}"
+    elif [[ "${first}" != *.* && "${first}" != *:* && "${first}" != localhost ]]; then
+        ref="docker.io/${ref}"
+    fi
+    [[ "${ref##*/}" != *:* && "${ref}" != *@* ]] && ref="${ref}:latest"
+    while IFS= read -r node; do
+        [[ -z "${node}" ]] && continue
+        docker exec "${node}" ctr --namespace=k8s.io images label "${ref}" io.cri-containerd.pinned=pinned >/dev/null 2>&1 \
+            || warn "Could not pin ${ref} on node '${node}' — disk-pressure eviction may delete it"
+    done < <(kind get nodes --name "${KIND_CLUSTER_NAME}" 2>/dev/null)
+}
+
 kind_load() {
     local img="$1"
     local flavour
@@ -408,6 +432,7 @@ kind_load() {
         }
         if TMPDIR="${ACE_KIND_LOAD_TMPDIR:-${TMPDIR:-/tmp}}" kind load docker-image "${img}" --name "${KIND_CLUSTER_NAME}"; then
             ok "kind load: ${img} → cluster '${KIND_CLUSTER_NAME}'"
+            pin_on_kind_nodes "${img}"
             return 0
         else
             warn "kind load failed for ${img} — pods will pull from registry at runtime"
@@ -587,7 +612,9 @@ build_and_load_itbench_experiment() {
     local img="agentcert/itbench-experiment:latest"
     if image_already_built "${img}"; then
         ok "${img} already built + kind-loaded by setup.sh's build step this run — skipping redundant rebuild"
-        return 0
+        [[ "$(cluster_flavour)" == kind ]] && pin_on_kind_nodes "${img}"
+        load_itbench_experiment_dev_tag "${img}"
+        return $?
     fi
     if [[ ! -f "${dockerfile}" ]]; then
         warn "Dockerfile not found: ${dockerfile} — skipping itbench-experiment local build"
@@ -597,7 +624,17 @@ build_and_load_itbench_experiment() {
     docker_build_resolved "${dockerfile}" -t "${img}" "${ctx}" \
         || { warn "Building ${img} failed"; return 1; }
     ok "Built ${img}"
-    kind_load "${img}"
+    kind_load "${img}" && load_itbench_experiment_dev_tag "${img}"
+}
+
+# The fault definitions in chaos-charts reference agentcert/itbench-experiment:dev,
+# and graphql keeps that name when ITBENCH_EXPERIMENT_IMAGE_SOURCE is local
+# (workflowImageSkip in pkg/chaos_experiment/ops/registry_images.go), so the
+# cluster needs this build under :dev too, not only :latest.
+load_itbench_experiment_dev_tag() {
+    local img="$1" dev_img="agentcert/itbench-experiment:dev"
+    docker tag "${img}" "${dev_img}" || { warn "Tagging ${dev_img} failed"; return 1; }
+    kind_load "${dev_img}"
 }
 
 bundled_application_images() {
@@ -998,6 +1035,14 @@ case "${SRE_AGENTS_SRC}" in
             _did_something=1
         else
             _failures+=("sre-agent-crewai")
+        fi
+        # HolmesGPT is not published to Docker Hub under agentcert/, so local is
+        # the only way its chart (pullPolicy IfNotPresent) finds its image.
+        info "holmesgpt: local build"
+        if build_and_load_sre_agent "holmesgpt" "agentcert/holmesgpt-agent:latest"; then
+            _did_something=1
+        else
+            _failures+=("holmesgpt")
         fi
         ;;
     registry)

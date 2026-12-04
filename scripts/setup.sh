@@ -270,6 +270,16 @@ fi
 # --rootless-docker below) so that action can read/write .env too.
 cur() { grep -m1 "^$1=" "${ENV_FILE}" 2>/dev/null | cut -d= -f2- || true; }
 
+# Amazon Bedrock (claude-* aliases in litellm_config.yaml) authenticates with
+# IAM: AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY (optionally assuming
+# AWS_BEDROCK_ROLE_ARN), or IRSA via AWS_BEDROCK_IRSA_ROLE_ARN on EKS. A
+# Bedrock API key (AWS_BEARER_TOKEN_BEDROCK) also works but expires.
+bedrock_credentials_set() {
+    [[ -n "$(cur AWS_ACCESS_KEY_ID)" || -n "$(cur AWS_BEDROCK_ROLE_ARN)" \
+       || -n "$(cur AWS_BEDROCK_IRSA_ROLE_ARN)" || -n "$(cur AWS_BEARER_TOKEN_BEDROCK)" ]]
+}
+BEDROCK_ALIASES=("claude-opus-5-5" "claude-sonnet-5-5" "claude-haiku-5-5")
+
 # set_env KEY VALUE — set or replace a key in .env. Defined early because
 # host-local setup choices (rootless Docker, temp directories, ports) are
 # persisted before the later deployment helper section is reached.
@@ -1223,6 +1233,7 @@ _az_endpoint="$(cur AZURE_OPENAI_ENDPOINT)"
 _az_alias="$(cur AZURE_OPENAI_DEPLOYMENT)"
 _gemini_key="$(cur GEMINI_API_KEY)"
 _openrouter_key="$(cur OPENROUTER_API_KEY)"
+_bedrock_key="$(cur AWS_BEARER_TOKEN_BEDROCK)"
 _ollama_model_cur="$(cur OLLAMA_MODEL)"
 _ollama_alias_cur=""
 [[ -n "${_ollama_model_cur}" ]] && _ollama_alias_cur="$(echo "${_ollama_model_cur}" | tr ':' '-')"
@@ -1249,8 +1260,27 @@ fi
 if [[ -n "${_az_key}" && -n "${_az_endpoint}" && "${_az_endpoint}" != *YOUR_RESOURCE* && "${_az_endpoint}" != *CHANGE_ME* ]]; then
     _healthy_aliases+=("${_az_alias:-gpt-4o}")
 fi
-[[ -n "${_gemini_key}" ]] && _healthy_aliases+=("gemini-3-flash" "gemini-2.5-flash" "gemini-2.5-flash-lite")
+[[ -n "${_gemini_key}" ]] && _healthy_aliases+=("gemini-3-flash" "gemini-2.5-flash" "gemini-2.5-flash-lite" "gemini-4-carbon" "gemini-4-hydrogen" "gemini-4-argon")
 [[ -n "${_openrouter_key}" ]] && _healthy_aliases+=("auto-free")
+# Amazon Bedrock (no wizard prompt: its .env keys are added by hand).
+# LiteLLM falls back to another region when aws_region_name is unset, so pin it.
+if bedrock_credentials_set; then
+    _healthy_aliases+=("${BEDROCK_ALIASES[@]}")
+    if [[ -z "$(cur AWS_BEDROCK_REGION)" ]]; then
+        set_env AWS_BEDROCK_REGION "us-east-1"
+        warn "AWS_BEDROCK_REGION was unset — defaulted to us-east-1 (the region where Claude is enabled for your account)"
+    fi
+    if [[ -n "${_bedrock_key}" ]]; then
+        if [[ -n "$(cur AWS_ACCESS_KEY_ID)$(cur AWS_BEDROCK_ROLE_ARN)$(cur AWS_BEDROCK_IRSA_ROLE_ARN)" ]]; then
+            warn "AWS_BEARER_TOKEN_BEDROCK is set alongside IAM credentials: LiteLLM sends the API key instead of IAM, and it expires. Delete AWS_BEARER_TOKEN_BEDROCK from .env and re-run."
+        else
+            warn "Bedrock is using an API key (AWS_BEARER_TOKEN_BEDROCK). Short-term keys expire within 12 h, or when the console session ends — use IAM credentials for benchmark runs."
+        fi
+    fi
+    if [[ -n "$(cur AWS_SESSION_TOKEN)" ]]; then
+        warn "Bedrock is using temporary AWS credentials (AWS_SESSION_TOKEN, e.g. from the AWS access portal). They expire in 1-12 h: fine for a test run, not for an N=30 benchmark. Refresh with scripts/bedrock-portal-creds.sh."
+    fi
+fi
 
 _cur_flash="$(cur FLASH_AGENT_MODEL)"
 if [[ ${#_healthy_aliases[@]} -gt 0 && -n "${_cur_flash}" ]]; then
@@ -1267,7 +1297,7 @@ if [[ ${#_healthy_aliases[@]} -gt 0 && -n "${_cur_flash}" ]]; then
         fi
     fi
 fi
-unset _az_key _az_endpoint _az_alias _gemini_key _openrouter_key _ollama_model_cur _ollama_alias_cur _cur_flash _flash_is_healthy _a _healthy_aliases
+unset _az_key _az_endpoint _az_alias _gemini_key _openrouter_key _bedrock_key _ollama_model_cur _ollama_alias_cur _cur_flash _flash_is_healthy _a _healthy_aliases
 
 # The kind docker-network gateway is the address in-cluster pods use to reach
 # host services. Its subnet is assigned PER-BOX (NOT always 172.26.0.1 — it
@@ -1733,8 +1763,9 @@ if [[ $EXPRESS_MODE -eq 1 ]]; then
     CONFIGURED_MODELS=()
     [[ -n "${OLLAMA_MODEL_TAG}" ]] && CONFIGURED_MODELS+=("${OLLAMA_ALIAS}")
     [[ -n "$AZ_KEY" ]]           && CONFIGURED_MODELS+=("${AZ_ALIAS:-gpt-4o}")
-    [[ -n "$GEMINI_KEY" ]]       && CONFIGURED_MODELS+=("gemini-3-flash" "gemini-2.5-flash" "gemini-2.5-flash-lite")
+    [[ -n "$GEMINI_KEY" ]]       && CONFIGURED_MODELS+=("gemini-3-flash" "gemini-2.5-flash" "gemini-2.5-flash-lite" "gemini-4-carbon" "gemini-4-hydrogen" "gemini-4-argon")
     [[ -n "$OPENROUTER_KEY" ]]   && CONFIGURED_MODELS+=("auto-free")
+    bedrock_credentials_set && CONFIGURED_MODELS+=("${BEDROCK_ALIASES[@]}")
     _flash_def="${CONFIGURED_MODELS[0]:-$(cur FLASH_AGENT_MODEL)}"; _flash_def="${_flash_def:-gpt-4o}"
     echo -e "${BOLD}▸ Flash-agent model alias${NC}  ${DIM}${CONFIGURED_MODELS[*]:+(available: ${CONFIGURED_MODELS[*]})}${NC}"
     # See guided-mode comment: not using ask() so a stale .env value can't
@@ -1961,8 +1992,9 @@ echo
 CONFIGURED_MODELS=()
 [[ -n "${OLLAMA_MODEL_TAG}" ]] && CONFIGURED_MODELS+=("${OLLAMA_ALIAS}")
 [[ -n "$AZ_KEY" ]] && CONFIGURED_MODELS+=("${AZ_ALIAS:-gpt-4o}")
-[[ -n "$GEMINI_KEY" ]] && CONFIGURED_MODELS+=("gemini-3-flash" "gemini-2.5-flash" "gemini-2.5-flash-lite")
+[[ -n "$GEMINI_KEY" ]] && CONFIGURED_MODELS+=("gemini-3-flash" "gemini-2.5-flash" "gemini-2.5-flash-lite" "gemini-4-carbon" "gemini-4-hydrogen" "gemini-4-argon")
 [[ -n "$OPENROUTER_KEY" ]] && CONFIGURED_MODELS+=("auto-free")
+bedrock_credentials_set && CONFIGURED_MODELS+=("${BEDROCK_ALIASES[@]}")
 
 echo -e "${BOLD}2) Flash-agent model${NC} ${DIM}(which LiteLLM alias the agent will request)${NC}"
 if [[ ${#CONFIGURED_MODELS[@]} -gt 0 ]]; then
@@ -2306,17 +2338,20 @@ if [[ -n "$AZ_KEY" ]]; then
                                 || echo -e "   Certifier embed : ${DIM}(skipped)${NC}"
 fi
 if [[ -n "$GEMINI_KEY" ]]; then
-    ok "Gemini         gemini-3-flash  gemini-2.5-flash  gemini-2.5-flash-lite"
+    ok "Gemini         gemini-3-flash  gemini-2.5-flash  gemini-2.5-flash-lite  gemini-4-carbon  gemini-4-hydrogen  gemini-4-argon"
 fi
 if [[ -n "$OPENROUTER_KEY" ]]; then
     ok "OpenRouter     auto-free"
+fi
+if bedrock_credentials_set; then
+    ok "Bedrock        ${BEDROCK_ALIASES[*]}  (region: $(cur AWS_BEDROCK_REGION))"
 fi
 if [[ -n "${OLLAMA_MODEL_TAG:-}" ]]; then
     ok "Ollama         ${OLLAMA_ALIAS}  (model: ${OLLAMA_MODEL_TAG})"
 else
     echo -e "  ${DIM}Ollama         skipped — no local container will be created or model pulled${NC}"
 fi
-if [[ -z "$AZ_KEY" && -z "$GEMINI_KEY" && -z "$OPENROUTER_KEY" && -z "${OLLAMA_MODEL_TAG:-}" ]]; then
+if [[ -z "$AZ_KEY" && -z "$GEMINI_KEY" && -z "$OPENROUTER_KEY" && -z "${OLLAMA_MODEL_TAG:-}" ]] && ! bedrock_credentials_set; then
     warn "No LLM providers configured — agents won't be able to make LLM calls (re-run to add one)."
 fi
 echo -e "  Flash-agent model : ${BOLD}${FLASH_MODEL}${NC}"
@@ -4352,6 +4387,7 @@ generate_helm_values_platform() {
     V_INTERNAL="$(cur ACE_EXPOSE_INTERNAL)" V_SOURCE_RANGES="$(cur ACE_LB_SOURCE_RANGES)" \
     V_WEB_IP="$(cur ACE_WEB_LB_IP)" V_LANGFUSE_IP="$(cur ACE_LANGFUSE_LB_IP)" \
     V_CERTIFIER="$(cur ACE_EXPOSE_CERTIFIER)" V_CERTIFIER_IP="$(cur ACE_CERTIFIER_LB_IP)" \
+    V_BEDROCK_IRSA_ROLE="$(cur AWS_BEDROCK_IRSA_ROLE_ARN | tr -d '[:space:]')" \
     "${SETUP_PYTHON}" - "${out}" <<'PY'
 import json, os, sys
 E = os.environ
@@ -4395,6 +4431,9 @@ if E["V_CLOUD"] == "true":
         f"    enabled: {b(E['V_CERTIFIER'])}",
         f"    loadBalancerIP: {s(E['V_CERTIFIER_IP'])}",
     ]
+if E["V_BEDROCK_IRSA_ROLE"]:
+    lines += ["litellm:", "  serviceAccount:", "    annotations:",
+              f"      eks.amazonaws.com/role-arn: {s(E['V_BEDROCK_IRSA_ROLE'])}"]
 with open(sys.argv[1], "w") as fh:
     fh.write("\n".join(lines) + "\n")
 PY

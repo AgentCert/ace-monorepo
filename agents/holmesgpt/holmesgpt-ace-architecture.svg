@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 680" width="1120" height="680" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #ffffff;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="32" y="38" font-size="22" font-weight="700" fill="#0f172a">HolmesGPT in ACE — Architecture &amp; Execution Flow</text>
+  <text x="32" y="60" font-size="13" fill="#64748b">Unmodified CNCF HolmesGPT v0.47.0 wrapped for ACE experiments, MCP tool access, and single-trace Langfuse scoring</text>
+
+  <!-- Step 1: Chaos Studio / Argo -->
+  <rect x="32" y="84" width="230" height="106" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="48" y="108" font-size="12" font-weight="700" fill="#475569">1. ORCHESTRATION (ACE UI)</text>
+  <text x="48" y="130" font-size="14" font-weight="700" fill="#0f172a">Chaos Studio &amp; Argo</text>
+  <text x="48" y="150" font-size="11.5" fill="#334155">• Deploys app (sock-shop) + MCPs</text>
+  <text x="48" y="167" font-size="11.5" fill="#334155">• Injects fault (carts-db → 0)</text>
+  <text x="48" y="182" font-size="11.5" fill="#334155">• Sets NOTIFY_ID &amp; MCP_URLS</text>
+
+  <!-- Pod Box -->
+  <rect x="310" y="84" width="440" height="310" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <text x="328" y="110" font-size="13" font-weight="700" fill="#1d4ed8">2. HOLMESGPT POD (sock-shop namespace)</text>
+
+  <!-- Container: agent -->
+  <rect x="330" y="126" width="400" height="142" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="346" y="148" font-size="12" font-weight="700" fill="#1e40af">agent container (agents/holmesgpt)</text>
+  <rect x="346" y="160" width="175" height="92" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="356" y="180" font-size="12" font-weight="700" fill="#0f172a">run.sh Wrapper</text>
+  <text x="356" y="198" font-size="11" fill="#334155">• Builds ~/.holmes/config.yaml</text>
+  <text x="356" y="214" font-size="11" fill="#334155">• Disables unused toolsets</text>
+  <text x="356" y="230" font-size="11" fill="#334155">• Loops every 60s / 120s</text>
+  <text x="356" y="244" font-size="10.5" fill="#64748b">  (8.9k → 5.9k tokens/call)</text>
+
+  <rect x="540" y="160" width="174" height="92" rx="6" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="550" y="180" font-size="12" font-weight="700" fill="#1e3a8a">holmes ask (v0.47.0)</text>
+  <text x="550" y="198" font-size="11" fill="#1e293b">• Unmodified CNCF CLI</text>
+  <text x="550" y="214" font-size="11" fill="#1e293b">• Tool-calling loop</text>
+  <text x="550" y="230" font-size="11" fill="#1e293b">• Diagnose + Remediate</text>
+  <text x="550" y="244" font-size="10.5" fill="#1e40af">  (--max-steps 15)</text>
+
+  <line x1="521" y1="206" x2="538" y2="206" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <!-- Container: sidecar -->
+  <rect x="330" y="286" width="400" height="90" rx="8" fill="#ffffff" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="346" y="308" font-size="12" font-weight="700" fill="#6d28d9">agent-sidecar container (:4001)</text>
+  <text x="346" y="328" font-size="11.5" fill="#334155">• Transparent HTTP proxy between HolmesGPT &amp; LiteLLM</text>
+  <text x="346" y="346" font-size="11.5" fill="#334155">• Reads ConfigMap (/etc/agent/metadata) → injects trace_id = NOTIFY_ID</text>
+  <text x="346" y="364" font-size="11.5" fill="#334155">• Ensures all LLM calls in one run land in ONE Langfuse trace</text>
+
+  <!-- Arrow holmes -> sidecar -->
+  <line x1="627" y1="252" x2="627" y2="284" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <text x="635" y="274" font-size="10.5" font-weight="600" fill="#6d28d9">:4001/v1</text>
+
+  <!-- Arrow Orchestration -> Pod -->
+  <line x1="262" y1="138" x2="308" y2="138" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="266" y="130" font-size="10" fill="#475569">Helm</text>
+
+  <!-- MCP Servers Box -->
+  <rect x="804" y="84" width="284" height="310" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="822" y="110" font-size="13" font-weight="700" fill="#15803d">3. APP MCP SERVERS (sock-shop)</text>
+
+  <rect x="822" y="128" width="248" height="122" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+  <text x="836" y="150" font-size="12" font-weight="700" fill="#166534">kubernetes-mcp-server (:8081)</text>
+  <text x="836" y="170" font-size="11" fill="#334155">Read: pods_list_in_namespace,</text>
+  <text x="836" y="185" font-size="11" fill="#334155">  resources_list/get, events_list, logs</text>
+  <text x="836" y="203" font-size="11" font-weight="600" fill="#15803d">Fix (HOLMES_REMEDIATE=true):</text>
+  <text x="836" y="218" font-size="11" fill="#334155">  resources_scale, create_or_update,</text>
+  <text x="836" y="233" font-size="11" fill="#334155">  pods_delete (exec/delete blocked)</text>
+
+  <rect x="822" y="264" width="248" height="72" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+  <text x="836" y="286" font-size="12" font-weight="700" fill="#166534">prometheus-mcp-server (:8083)</text>
+  <text x="836" y="305" font-size="11" fill="#334155">execute_query, execute_range_query,</text>
+  <text x="836" y="321" font-size="11" fill="#334155">list_metrics, get_targets, health_check</text>
+
+  <text x="822" y="362" font-size="11" font-weight="600" fill="#166534">Target Cluster State:</text>
+  <text x="822" y="378" font-size="11" fill="#334155">sock-shop workloads (carts-db 0 → 1)</text>
+
+  <!-- Arrows holmes -> MCP -->
+  <line x1="714" y1="190" x2="820" y2="190" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="752" y="182" font-size="10.5" font-weight="600" fill="#15803d">MCP</text>
+  <path d="M 714 222 L 772 222 L 772 300 L 820 300" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- ACE Platform Bottom Row -->
+  <rect x="32" y="446" width="1056" height="122" rx="12" fill="#faf5ff" stroke="#9333ea" stroke-width="1.5"/>
+  <text x="50" y="472" font-size="13" font-weight="700" fill="#6b21a8">4. ACE PLATFORM (ace namespace) — Routing, Tracing &amp; Certification</text>
+
+  <rect x="50" y="488" width="220" height="64" rx="8" fill="#ffffff" stroke="#d8b4fe"/>
+  <text x="64" y="510" font-size="12" font-weight="700" fill="#0f172a">LiteLLM Gateway (:14000)</text>
+  <text x="64" y="528" font-size="11" fill="#334155">Routes gpt-4o / Claude / Gemini</text>
+  <text x="64" y="543" font-size="11" fill="#334155">Forwards traces to Langfuse</text>
+
+  <rect x="314" y="488" width="200" height="64" rx="8" fill="#ffffff" stroke="#d8b4fe"/>
+  <text x="328" y="510" font-size="12" font-weight="700" fill="#0f172a">LLM Provider (Azure)</text>
+  <text x="328" y="528" font-size="11" fill="#334155">gpt-4o reasoning +</text>
+  <text x="328" y="543" font-size="11" fill="#334155">tool_call decisions</text>
+
+  <rect x="558" y="488" width="240" height="64" rx="8" fill="#ffffff" stroke="#d8b4fe"/>
+  <text x="572" y="510" font-size="12" font-weight="700" fill="#0f172a">Langfuse (:3000)</text>
+  <text x="572" y="528" font-size="11" fill="#334155">1 trace per run (grouped by</text>
+  <text x="572" y="543" font-size="11" fill="#334155">NOTIFY_ID): spans + llm-calls</text>
+
+  <rect x="842" y="488" width="228" height="64" rx="8" fill="#ffffff" stroke="#d8b4fe"/>
+  <text x="856" y="510" font-size="12" font-weight="700" fill="#0f172a">ACE Certifier (:8000)</text>
+  <text x="856" y="528" font-size="11" fill="#334155">Scores Detection, Mitigation,</text>
+  <text x="856" y="543" font-size="11" fill="#334155">Hallucination, RAI &amp; Latency</text>
+
+  <!-- Arrows Bottom Row -->
+  <path d="M 530 376 L 530 416 L 160 416 L 160 486" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <text x="310" y="410" font-size="10.5" font-weight="600" fill="#6d28d9">Tagged LLM requests (trace_id = NOTIFY_ID)</text>
+
+  <line x1="270" y1="520" x2="312" y2="520" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 270 502 L 420 502" fill="none" stroke="none"/>
+  <path d="M 160 552 L 160 562 L 678 562 L 678 552" fill="none" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+  <line x1="798" y1="520" x2="840" y2="520" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrow-purple)"/>
+
+  <!-- Footer: CLI Mode -->
+  <rect x="32" y="586" width="1056" height="72" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5,4"/>
+  <text x="48" y="610" font-size="12" font-weight="700" fill="#0f172a">CLI / Local Mode (scripts/holmes-env.sh)</text>
+  <text x="48" y="630" font-size="11.5" fill="#334155">source scripts/holmes-env.sh &amp;&amp; ask "..." → Spins up local agent-sidecar/proxy.py on an ephemeral port → Injects cli-holmes-* NOTIFY_ID →</text>
+  <text x="48" y="647" font-size="11.5" fill="#334155">Talks to LiteLLM (:14000) &amp; local kubectl (read-only --bash-always-deny) so ad-hoc CLI runs also group into ONE Langfuse trace.</text>
+</svg>

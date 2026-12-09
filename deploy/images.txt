@@ -53,6 +53,7 @@ build|workflow|agentcert/itbench-experiment:latest|litmus-go|build/Dockerfile.it
 build|agents|agentcert/agentcert-flash-agent:latest|agents/flash-agent|Dockerfile|
 build|agents|agentcert/sre-agent-comprehensive:latest|agents/sre-agent-comprehensive|Dockerfile|
 build|agents|agentcert/sre-agent-crewai:latest|agents/sre-agent-crewai|Dockerfile|
+build|agents|agentcert/holmesgpt-agent:latest|agents/holmesgpt|Dockerfile|
 build|agents|agentcert/agent-sidecar:latest|agent-sidecar|Dockerfile|
 
 # ── Platform (Helm chart "ace", docker-compose) ──────────────────────────────

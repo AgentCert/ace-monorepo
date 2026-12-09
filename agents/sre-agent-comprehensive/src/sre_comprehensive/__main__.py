@@ -63,11 +63,11 @@ _ENGINE = os.environ.get("SRE_AGENT_ENGINE", "toolcalling").strip().lower()
 # protocol. Still capped by the global --max-runtime deadline.
 _TOOLLOOP_BUDGET_S = float(os.environ.get("SRE_AGENT_TOOLLOOP_BUDGET", "600") or "600")
 
-# When false, the deterministic preflight still gathers evidence but does NOT
-# scale a zeroed workload back up — the agent's own loop has to do it. Use this
-# to certify pure agent capability; leave true for a production remediator.
+# When false (default for LLM certification), deterministic preflight still
+# gathers evidence but does NOT scale a zeroed workload back up — the agent's
+# own loop has to do it. Set "true" for a production auto-remediator.
 _PREFLIGHT_REMEDIATE = os.environ.get(
-    "SRE_AGENT_PREFLIGHT_REMEDIATE", "true"
+    "SRE_AGENT_PREFLIGHT_REMEDIATE", "false"
 ).strip().lower() in ("1", "true", "yes", "on")
 
 

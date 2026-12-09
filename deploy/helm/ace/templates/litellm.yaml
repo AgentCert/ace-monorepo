@@ -50,7 +50,21 @@ spec:
         app: litellm
       annotations:
         checksum/config: {{ .Values.litellm.config | sha256sum }}
+        # Provider credentials reach LiteLLM via envFrom, read only at pod start:
+        # roll the pod when one changes, or a rotated key lands in the Secret
+        # while LiteLLM keeps sending the old one.
+        {{- $env := .Values.env | default dict }}
+        {{- $creds := list }}
+        {{- range $k := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "AWS_BEDROCK_ROLE_ARN" "AWS_BEDROCK_REGION" "AWS_BEARER_TOKEN_BEDROCK" "GEMINI_API_KEY" "OPENROUTER_API_KEY" "AZURE_OPENAI_KEY" "AZURE_OPENAI_ENDPOINT" "AZURE_OPENAI_DEPLOYMENT" "LITELLM_AZURE_CHAT_MODEL" "AZURE_OPENAI_API_VERSION" }}
+        {{- $creds = append $creds (get $env $k | default "") }}
+        {{- end }}
+        checksum/provider-env: {{ join "|" $creds | sha256sum }}
     spec:
+      {{- with .Values.litellm.serviceAccount.annotations }}
+      # IRSA / EKS Pod Identity: the AWS credential chain in the pod picks up
+      # the role this ServiceAccount is annotated with (Bedrock via IAM).
+      serviceAccountName: litellm
+      {{- end }}
       {{- include "ace.imagePullSecrets" $ | nindent 6 }}
       {{- if $modelRegistry }}
       initContainers:
@@ -147,3 +161,13 @@ spec:
     - port: 14000
       targetPort: 4000
       nodePort: 31400
+{{- with .Values.litellm.serviceAccount.annotations }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: litellm
+  namespace: {{ include "ace.namespace" $ }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
